@@ -1,0 +1,354 @@
+{
+  "format_version": 1,
+  "provenance": {
+    "protocol": "RoboMaster 2026 Communication Protocol V2.0.0 (20260626)",
+    "pdf_sha256": "8fdc484c58d503a3fb68f7c0515ae618b68eb2b058a8c876e1add5eeb8a7d81b",
+    "crc_source": "Official PDF appendix one, printed pages 75-78; tables frozen in tests/reference_crc.py",
+    "construction": "Synthetic test values packed from official detailed offsets and types. Full frames computed once by the independent official-table CRC oracle and frozen as literal hex. Production encoding code was not used. These are specification fixtures, not hardware captures.",
+    "length_conflicts": "0x0203 and 0x0303 use 12-byte detailed-table/packed-struct layouts, despite overview entries 16 and 15."
+  },
+  "crc_checks": [
+    {
+      "data_hex": "",
+      "crc8": 255,
+      "crc16": 65535
+    },
+    {
+      "data_hex": "31 32 33 34 35 36 37 38 39",
+      "crc8": 11,
+      "crc16": 28561
+    }
+  ],
+  "vectors": [
+    {
+      "cmd_id": "0x0001",
+      "name": "game_status",
+      "printed_page": 9,
+      "payload_length": 11,
+      "seq": 0,
+      "values": {
+        "game_type": 1,
+        "game_progress": 4,
+        "stage_remain_time": 4660,
+        "sync_timestamp": 72623859790382856
+      },
+      "payload_hex": "41 34 12 08 07 06 05 04 03 02 01",
+      "frame_hex": "a5 0b 00 00 02 01 00 41 34 12 08 07 06 05 04 03 02 01 c0 ae",
+      "frequency_hz": 1
+    },
+    {
+      "cmd_id": "0x0002",
+      "name": "game_result",
+      "printed_page": 10,
+      "payload_length": 1,
+      "seq": 1,
+      "values": {
+        "winner": 2
+      },
+      "payload_hex": "02",
+      "frame_hex": "a5 01 00 01 36 02 00 02 ac 93",
+      "frequency_hz": null
+    },
+    {
+      "cmd_id": "0x0003",
+      "name": "game_robot_hp",
+      "printed_page": 10,
+      "payload_length": 20,
+      "seq": 2,
+      "values": {
+        "ally_1_robot_hp": 258,
+        "ally_2_robot_hp": 772,
+        "ally_3_robot_hp": 1286,
+        "ally_4_robot_hp": 1800,
+        "damage_difference": -1234,
+        "ally_7_robot_hp": 4370,
+        "ally_outpost_hp": 4884,
+        "ally_base_hp": 5398,
+        "enemy_outpost_hp": 5912,
+        "enemy_base_hp": 6426
+      },
+      "payload_hex": "02 01 04 03 06 05 08 07 2e fb 12 11 14 13 16 15 18 17 1a 19",
+      "frame_hex": "a5 14 00 02 ab 03 00 02 01 04 03 06 05 08 07 2e fb 12 11 14 13 16 15 18 17 1a 19 f4 60",
+      "frequency_hz": 3
+    },
+    {
+      "cmd_id": "0x0101",
+      "name": "event_data",
+      "printed_page": 11,
+      "payload_length": 4,
+      "seq": 3,
+      "values": {
+        "supply_zone": 1,
+        "rmul_supply_zone": 1,
+        "small_energy": 2,
+        "big_energy": 1,
+        "central_highland": 2,
+        "trapezoid_highland": 1,
+        "last_dart_hit_time": 321,
+        "last_dart_hit_target": 5,
+        "center_point": 3,
+        "fortress": 2,
+        "outpost_point": 1,
+        "base_point": 1
+      },
+      "payload_hex": "35 0b da 2d",
+      "frame_hex": "a5 04 00 03 bf 01 01 35 0b da 2d 51 a4",
+      "frequency_hz": 1
+    },
+    {
+      "cmd_id": "0x0104",
+      "name": "referee_warning",
+      "printed_page": 12,
+      "payload_length": 3,
+      "seq": 4,
+      "values": {
+        "level": 2,
+        "offending_robot_id": 107,
+        "count": 3
+      },
+      "payload_hex": "02 6b 03",
+      "frame_hex": "a5 03 00 04 46 04 01 02 6b 03 50 9a",
+      "frequency_hz": 1
+    },
+    {
+      "cmd_id": "0x0201",
+      "name": "robot_status",
+      "printed_page": 13,
+      "payload_length": 17,
+      "seq": 5,
+      "values": {
+        "robot_id": 107,
+        "robot_level": 3,
+        "current_hp": 258,
+        "maximum_hp": 1286,
+        "shooter_barrel_cooling_value": 1800,
+        "shooter_barrel_heat_limit": 2314,
+        "chassis_power_limit": 2828,
+        "bullet_speed_limit": 30.25,
+        "power_gimbal": 1,
+        "power_chassis": 0,
+        "power_shooter": 1
+      },
+      "payload_hex": "6b 03 02 01 06 05 08 07 0a 09 0c 0b 00 00 f2 41 05",
+      "frame_hex": "a5 11 00 05 1d 01 02 6b 03 02 01 06 05 08 07 0a 09 0c 0b 00 00 f2 41 05 99 51",
+      "frequency_hz": 10
+    },
+    {
+      "cmd_id": "0x0202",
+      "name": "power_heat_data",
+      "printed_page": 14,
+      "payload_length": 14,
+      "seq": 6,
+      "values": {
+        "buffer_energy": 258,
+        "shooter_17mm_barrel_heat": 772,
+        "shooter_42mm_barrel_heat": 1286
+      },
+      "payload_hex": "00 00 00 00 00 00 00 00 02 01 04 03 06 05",
+      "frame_hex": "a5 0e 00 06 ea 02 02 00 00 00 00 00 00 00 00 02 01 04 03 06 05 a7 14",
+      "frequency_hz": 10
+    },
+    {
+      "cmd_id": "0x0203",
+      "name": "robot_pos",
+      "printed_page": 15,
+      "payload_length": 12,
+      "seq": 7,
+      "values": {
+        "x": 1.25,
+        "y": 2.5,
+        "angle": 45.5
+      },
+      "payload_hex": "00 00 a0 3f 00 00 20 40 00 00 36 42",
+      "frame_hex": "a5 0c 00 07 fb 03 02 00 00 a0 3f 00 00 20 40 00 00 36 42 3a e3",
+      "frequency_hz": 1
+    },
+    {
+      "cmd_id": "0x0204",
+      "name": "buff",
+      "printed_page": 15,
+      "payload_length": 8,
+      "seq": 8,
+      "values": {
+        "recovery_buff": 10,
+        "cooling_buff": 200,
+        "defence_buff": 50,
+        "vulnerability_buff": 30,
+        "attack_buff": 300,
+        "remaining_energy": 126
+      },
+      "payload_hex": "0a c8 00 32 1e 2c 01 7e",
+      "frame_hex": "a5 08 00 08 24 04 02 0a c8 00 32 1e 2c 01 7e 5c 90",
+      "frequency_hz": 3
+    },
+    {
+      "cmd_id": "0x0206",
+      "name": "hurt_data",
+      "printed_page": 16,
+      "payload_length": 1,
+      "seq": 9,
+      "values": {
+        "armor_id": 3,
+        "hp_deduction_reason": 5
+      },
+      "payload_hex": "53",
+      "frame_hex": "a5 01 00 09 f4 06 02 53 fe d8",
+      "frequency_hz": null
+    },
+    {
+      "cmd_id": "0x0207",
+      "name": "shoot_data",
+      "printed_page": 16,
+      "payload_length": 7,
+      "seq": 10,
+      "values": {
+        "bullet_type": 2,
+        "shooter_number": 1,
+        "launching_frequency": 17,
+        "initial_speed": 28.5
+      },
+      "payload_hex": "02 01 11 00 00 e4 41",
+      "frame_hex": "a5 07 00 0a c7 07 02 02 01 11 00 00 e4 41 79 73",
+      "frequency_hz": null
+    },
+    {
+      "cmd_id": "0x0208",
+      "name": "projectile_allowance",
+      "printed_page": 17,
+      "payload_length": 8,
+      "seq": 11,
+      "values": {
+        "projectile_allowance_17mm": 258,
+        "projectile_allowance_42mm": 772,
+        "remaining_gold_coin": 1286,
+        "projectile_allowance_fortress": 1800
+      },
+      "payload_hex": "02 01 04 03 06 05 08 07",
+      "frame_hex": "a5 08 00 0b c6 08 02 02 01 04 03 06 05 08 07 14 ba",
+      "frequency_hz": 10
+    },
+    {
+      "cmd_id": "0x0209",
+      "name": "rfid_status",
+      "printed_page": 17,
+      "payload_length": 5,
+      "seq": 12,
+      "values": {
+        "rfid_status": 2148663305,
+        "rfid_status_2": 37
+      },
+      "payload_hex": "09 00 12 80 25",
+      "frame_hex": "a5 05 00 0c 55 09 02 09 00 12 80 25 34 aa",
+      "frequency_hz": 3
+    },
+    {
+      "cmd_id": "0x020B",
+      "name": "ground_robot_position",
+      "printed_page": 20,
+      "payload_length": 40,
+      "seq": 13,
+      "values": {
+        "hero_x": 1.25,
+        "hero_y": 2.5,
+        "engineer_x": 3.75,
+        "engineer_y": 4.125,
+        "standard_3_x": 5.5,
+        "standard_3_y": 6.25,
+        "standard_4_x": 7.875,
+        "standard_4_y": 8.5
+      },
+      "payload_hex": "00 00 a0 3f 00 00 20 40 00 00 70 40 00 00 84 40 00 00 b0 40 00 00 c8 40 00 00 fc 40 00 00 08 41 00 00 00 00 00 00 00 00",
+      "frame_hex": "a5 28 00 0d 8f 0b 02 00 00 a0 3f 00 00 20 40 00 00 70 40 00 00 84 40 00 00 b0 40 00 00 c8 40 00 00 fc 40 00 00 08 41 00 00 00 00 00 00 00 00 70 f6",
+      "frequency_hz": 1
+    },
+    {
+      "cmd_id": "0x020D",
+      "name": "sentry_info",
+      "printed_page": 21,
+      "payload_length": 14,
+      "seq": 14,
+      "values": {
+        "projectile_exchanged": 837,
+        "remote_projectile_exchange_count": 9,
+        "remote_hp_exchange_count": 6,
+        "free_revive_available": 1,
+        "instant_revive_available": 1,
+        "instant_revive_cost": 341,
+        "out_of_combat": 1,
+        "team_projectile_remaining": 837,
+        "posture": 2,
+        "energy_available": 1,
+        "enhanced": 1,
+        "attack_time": 150,
+        "defence_time": 120,
+        "movement_time": 90,
+        "enhanced_attack_time": 12,
+        "enhanced_defence_time": 8,
+        "enhanced_movement_time": 4
+      },
+      "payload_hex": "45 4b bb 2a 8b e6 96 78 5a 00 0c 08 04 00",
+      "frame_hex": "a5 0e 00 0e 28 0d 02 45 4b bb 2a 8b e6 96 78 5a 00 0c 08 04 00 16 65",
+      "frequency_hz": 1
+    },
+    {
+      "cmd_id": "0x0303",
+      "name": "map_command",
+      "printed_page": 33,
+      "payload_length": 12,
+      "seq": 255,
+      "values": {
+        "target_position_x": 12.25,
+        "target_position_y": 6.5,
+        "cmd_keyboard": 87,
+        "target_robot_id": 0,
+        "cmd_source": 259
+      },
+      "payload_hex": "00 00 44 41 00 00 d0 40 57 00 03 01",
+      "frame_hex": "a5 0c 00 ff 4d 03 03 00 00 44 41 00 00 d0 40 57 00 03 01 c6 a6",
+      "frequency_hz": null
+    }
+  ],
+  "sequence_frames": [
+    {
+      "cmd_id": "0x0303",
+      "seq": 254,
+      "payload_hex": "00 00 44 41 00 00 d0 40 57 00 03 01",
+      "frame_hex": "a5 0c 00 fe 13 03 03 00 00 44 41 00 00 d0 40 57 00 03 01 1f f8"
+    },
+    {
+      "cmd_id": "0x0303",
+      "seq": 255,
+      "payload_hex": "00 00 44 41 00 00 d0 40 57 00 03 01",
+      "frame_hex": "a5 0c 00 ff 4d 03 03 00 00 44 41 00 00 d0 40 57 00 03 01 c6 a6"
+    },
+    {
+      "cmd_id": "0x0303",
+      "seq": 0,
+      "payload_hex": "00 00 44 41 00 00 d0 40 57 00 03 01",
+      "frame_hex": "a5 0c 00 00 78 03 03 00 00 44 41 00 00 d0 40 57 00 03 01 71 93"
+    },
+    {
+      "cmd_id": "0x0303",
+      "seq": 1,
+      "payload_hex": "00 00 44 41 00 00 d0 40 57 00 03 01",
+      "frame_hex": "a5 0c 00 01 26 03 03 00 00 44 41 00 00 d0 40 57 00 03 01 a8 cd"
+    }
+  ],
+  "extra_vectors": [
+    {
+      "cmd_id": "0x0303",
+      "name": "map_command_target_robot",
+      "seq": 16,
+      "payload_length": 12,
+      "values": {
+        "target_position_x": 0,
+        "target_position_y": 0,
+        "cmd_keyboard": 0,
+        "target_robot_id": 107,
+        "cmd_source": 359
+      },
+      "payload_hex": "00 00 00 00 00 00 00 00 00 6b 67 01",
+      "frame_hex": "a5 0c 00 10 e5 03 03 00 00 00 00 00 00 00 00 00 6b 67 01 f8 fc"
+    }
+  ]
+}

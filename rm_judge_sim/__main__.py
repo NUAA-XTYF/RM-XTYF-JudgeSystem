@@ -1,0 +1,136 @@
+"""Launch the desktop simulator with ``python -m rm_judge_sim``."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+
+def _report(data, path=None):
+    text = json.dumps(data, ensure_ascii=False, indent=2)
+    if path:
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text + "\n", encoding="utf-8")
+    if sys.stdout is not None:
+        print(text)
+
+
+def self_check():
+    """Check every registered payload and both checksums without importing Qt."""
+    from .protocol import MESSAGE_SPECS, PROTOCOL_VERSION, decode_frame, encode_frame
+    checks = []
+    for sequence, (cmd_id, spec) in enumerate(MESSAGE_SPECS.items()):
+        payload = spec.encode_payload(spec.defaults())
+        frame = encode_frame(cmd_id, payload, sequence)
+        decoded_cmd, decoded_payload, decoded_seq = decode_frame(frame)
+        if (decoded_cmd, decoded_payload, decoded_seq) != (cmd_id, payload, sequence):
+            raise ValueError(f"0x{cmd_id:04X}编码回读不一致")
+        checks.append({"cmd_id": f"0x{cmd_id:04X}", "payload_bytes": len(payload),
+                       "frame_bytes": len(frame), "crc_ok": True})
+    # A software-only loopback also detects omitted pySerial URL plugins in EXE.
+    from .transport import SerialTransport
+    transport = SerialTransport("loop://")
+    try:
+        transport.open()
+        transport.write(frame)
+        if transport._connection.read(len(frame)) != frame:
+            raise ValueError("pySerial 回环数据不一致")
+    finally:
+        transport.close()
+    return {"ok": True, "protocol_version": PROTOCOL_VERSION,
+            "message_count": len(checks), "serial_loopback_ok": True, "checks": checks}
+
+
+def smoke_test(scenario_path=None):
+    """Start the real GUI in preview, run a scenario, and join its worker."""
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QApplication
+    from .gui import MainWindow
+    from .protocol import PROTOCOL_VERSION, decode_frame
+    app = QApplication.instance() or QApplication(["rm_judge_sim", "-platform", "offscreen"])
+    app.setQuitOnLastWindowClosed(False)
+    window = MainWindow()
+    errors = []
+    window.worker.error.connect(errors.append)
+    window.show()
+    outcome = {}
+    phase = "waiting"
+    temporary = tempfile.TemporaryDirectory(prefix="rm_judge_gui_smoke_")
+    if scenario_path:
+        scene = Path(scenario_path)
+    else:
+        scene = Path(temporary.name) / "smoke_scenario.json"
+        scene.write_text(json.dumps({
+            "protocol_version": PROTOCOL_VERSION,
+            "name": "桌面封装验收",
+            "initial": {"0x0001": {"game_type": 4}, "0x0201": {"robot_id": 7}},
+            "events": [{"at_ms": 0, "updates": {}, "emit": ["0x0001"]}],
+        }), encoding="utf-8")
+
+    def finish(timed_out=False):
+        timer.stop()
+        records = list(window._log_records)
+        valid_frames = 0
+        for record in records:
+            try:
+                decode_frame(record.frame)
+                valid_frames += 1
+            except ValueError as exc:
+                errors.append(str(exc))
+        preview = not window._serial_connected
+        loaded = window._scenario_loaded
+        window.close()
+        stopped = not window.worker.isRunning()
+        outcome.update({"ok": bool(records) and loaded and preview and stopped and not errors and not timed_out,
+                        "protocol_version": PROTOCOL_VERSION, "scenario_loaded": loaded,
+                        "preview": preview, "packet_count": len(records), "valid_frames": valid_frames,
+                        "worker_stopped": stopped, "errors": errors, "timed_out": timed_out})
+        app.exit(0 if outcome["ok"] else 1)
+
+    def advance():
+        nonlocal phase
+        if phase == "waiting" and window.worker.simulator is not None:
+            window.load_scenario(scene)
+            phase = "loading"
+        elif phase == "loading" and window._scenario_loaded:
+            window._start_scenario()
+            phase = "running"
+            QTimer.singleShot(1500, finish)
+
+    timer = QTimer()
+    timer.timeout.connect(advance)
+    timer.start(50)
+    QTimer.singleShot(5000, lambda: finish(True) if not outcome else None)
+    try:
+        app.exec()
+    finally:
+        if window.worker.isRunning():
+            window.close()
+        temporary.cleanup()
+    return outcome
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="巡天御风 RoboMaster 裁判协议模拟器")
+    parser.add_argument("--self-check", action="store_true", help="检查全部消息编码和 CRC，不启动界面")
+    parser.add_argument("--smoke-test", action="store_true", help="以预览模式执行 GUI 和场景验收")
+    parser.add_argument("--scenario", help="GUI 验收使用的场景 JSON")
+    parser.add_argument("--report", help="将验收结果保存为 JSON")
+    arguments = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    if arguments.self_check or arguments.smoke_test:
+        try:
+            result = self_check() if arguments.self_check else smoke_test(arguments.scenario)
+        except Exception as exc:
+            result = {"ok": False, "error": str(exc)}
+        _report(result, arguments.report)
+        return 0 if result.get("ok") else 1
+    from .gui import main as gui_main
+    return gui_main([sys.argv[0]])
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

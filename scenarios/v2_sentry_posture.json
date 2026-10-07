@@ -1,0 +1,17 @@
+{
+  "protocol_version": "2.0.0",
+  "name": "V2 哨兵姿态切换",
+  "description": "独立检查V2新增uint64姿态计时及强化bit15；半自动来源也可使用（地图触发间隔4秒）。",
+  "initial": {
+    "0x0001": {"game_type": 1, "game_progress": 4, "stage_remain_time": 420},
+    "0x0201": {"robot_id": 107, "current_hp": 300, "maximum_hp": 300, "bullet_speed_limit": 30.0},
+    "0x020D": {"posture": 1, "enhanced": 0, "attack_time": 60, "defence_time": 50, "movement_time": 40},
+    "0x0303": {"target_position_x": 10.0, "target_position_y": 8.0, "target_robot_id": 0, "cmd_source": 357}
+  },
+  "events": [
+    {"at_ms": 0, "updates": {}, "emit": ["0x0303"]},
+    {"at_ms": 2000, "updates": {"0x020D": {"posture": 2, "enhanced": 1, "enhanced_defence_time": 30}}, "emit": []},
+    {"at_ms": 4000, "updates": {"0x020D": {"posture": 3, "enhanced": 1, "enhanced_movement_time": 20}, "0x0303": {"target_position_x": 12.0, "target_position_y": 9.0}}, "emit": ["0x0303"]},
+    {"at_ms": 6000, "updates": {"0x020D": {"posture": 1, "enhanced": 0, "out_of_combat": 1, "attack_time": 45, "enhanced_defence_time": 0, "enhanced_movement_time": 0}}, "emit": []}
+  ]
+}

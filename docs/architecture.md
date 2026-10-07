@@ -1,0 +1,29 @@
+# 内部接口与场景语义
+
+```text
+GUI ─命令队列─→ SimulatorWorker (QThread)
+                         │
+JSON Scenario ─────────→ Simulator.values
+                         │
+MessageSpec.encode_payload → encode_frame → bytes
+                         │
+                 MemoryTransport / SerialTransport
+                         │
+              PacketRecord → 界面 / JSONL / BIN
+```
+
+`protocol.py`唯一维护V2字段、位布局、详细表长度和官方频率；`schema.py`做数值校验；编码器输出bytes，不依赖串口。帧为 `A5 + data_length(u16) + seq(u8) + CRC8 + cmd_id(u16) + payload + CRC16(u16)`，小端，整帧长度payload+9。
+
+`Simulator`提供身份/字段设置、单次/周期发送、tick、场景控制、snapshot及export_records。默认MemoryTransport。GUI通过FIFO队列修改状态，后台线程统一拥有模拟器，串口写入不阻塞界面。
+
+周期采用单调时钟，跳过错过的时隙，不积压补发。默认频率从官方注册表取得，事件包只通过单次操作或场景emit触发。桌面线程及OS调度会引入抖动。序号全局递增并以uint8回绕；失败帧不记录、不递增。
+
+场景initial部分字段以当前状态为基线，load时保存完整初始状态；每个event在基线按顺序提前验证。at_ms为场景累计运行时间；暂停冻结时间，周期状态与地图保持发送继续。reset恢复保存的初始状态、清空地图保持；再次start从0运行。最后事件后保留最终状态，周期继续。停止所有发送时同时暂停时间线。
+
+`0201.current_hp`与当前角色对应的 `0003.ally_*_robot_hp`双向同步。原子事件给出冲突血量或超过maximum_hp会被拒绝。加载失败保留既有状态；身份切换清掉旧接收视角的地图保持。
+
+`0303`调用 `trigger_map(receiver_robot_id=None, source_mode=None)`：默认接收端当前本机，receiver为路由元数据，其他接收端不会替换本机目标。来源gimbal/semiautomatic触发间隔分别0.5/3s。首包和额外4包100ms突发计时，与持续1Hz计时独立；新触发替换待发内容，1Hz计时不重置。停止、reset、身份切换清除保持。
+
+SerialTransport显式open，pySerial默认8N1且关闭流控，写超时0.2s。短写继续直到整帧，无进展或异常关闭端口。Simulator停止发送和场景，无自动重连；GUI需要显式重新连接或返回预览。不解析主控上行、不等待ACK、不添加官方未规定的重发。
+
+PacketRecord保存成功发送时刻（相对启动的单调秒）、命令、序号、完整bytes及字段快照。记录环最多5000。JSONL存hex等元数据；BIN串接整帧，无额外封装。导出/清空与发送通过同一后台队列执行。
