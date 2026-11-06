@@ -20,7 +20,7 @@ def _report(data, path=None):
 
 def self_check():
     """Check every registered payload and both checksums without importing Qt."""
-    from .protocol import MESSAGE_SPECS, PROTOCOL_VERSION, decode_frame, encode_frame
+    from .protocol import MESSAGE_SPECS, PROTOCOL_YEAR, PROTOCOL_VERSION, decode_frame, encode_frame
     checks = []
     for sequence, (cmd_id, spec) in enumerate(MESSAGE_SPECS.items()):
         payload = spec.encode_payload(spec.defaults())
@@ -40,7 +40,7 @@ def self_check():
             raise ValueError("pySerial 回环数据不一致")
     finally:
         transport.close()
-    return {"ok": True, "protocol_version": PROTOCOL_VERSION,
+    return {"ok": True, "protocol_year": PROTOCOL_YEAR, "protocol_version": PROTOCOL_VERSION,
             "message_count": len(checks), "serial_loopback_ok": True, "checks": checks}
 
 
@@ -50,7 +50,7 @@ def smoke_test(scenario_path=None):
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
     from .gui import MainWindow
-    from .protocol import PROTOCOL_VERSION, decode_frame
+    from .protocol import PROTOCOL_YEAR, PROTOCOL_VERSION, decode_frame
     app = QApplication.instance() or QApplication(["rm_judge_sim", "-platform", "offscreen"])
     app.setQuitOnLastWindowClosed(False)
     window = MainWindow()
@@ -65,10 +65,10 @@ def smoke_test(scenario_path=None):
     else:
         scene = Path(temporary.name) / "smoke_scenario.json"
         scene.write_text(json.dumps({
-            "protocol_version": PROTOCOL_VERSION,
+            "protocol_year": PROTOCOL_YEAR, "protocol_version": PROTOCOL_VERSION,
             "name": "桌面封装验收",
             "initial": {"0x0001": {"game_type": 4}, "0x0201": {"robot_id": 7}},
-            "events": [{"at_ms": 0, "updates": {}, "emit": ["0x0001"]}],
+            "events": [{"at_ms": 0, "updates": {}, "emit": ["0x0303"]}, {"at_ms": 600, "updates": {"0x0303": {"target_position_x": 9.0}}, "emit": ["0x0303"]}],
         }), encoding="utf-8")
 
     def finish(timed_out=False):
@@ -81,14 +81,18 @@ def smoke_test(scenario_path=None):
                 valid_frames += 1
             except ValueError as exc:
                 errors.append(str(exc))
+        map_records = [r for r in records if r.cmd_id == 0x0303]
+        map_ok = bool(scenario_path) or (len(map_records) >= 11 and map_records[0].values["target_position_x"] == 5.0 and map_records[-1].values["target_position_x"] == 9.0)
+        if not map_ok:
+            errors.append("地图突发、覆盖或1Hz保持验收失败")
         preview = not window._serial_connected
         loaded = window._scenario_loaded
         window.close()
         stopped = not window.worker.isRunning()
         outcome.update({"ok": bool(records) and loaded and preview and stopped and not errors and not timed_out,
-                        "protocol_version": PROTOCOL_VERSION, "scenario_loaded": loaded,
+                        "protocol_year": PROTOCOL_YEAR, "protocol_version": PROTOCOL_VERSION, "scenario_loaded": loaded,
                         "preview": preview, "packet_count": len(records), "valid_frames": valid_frames,
-                        "worker_stopped": stopped, "errors": errors, "timed_out": timed_out})
+                        "map_packets": len(map_records), "map_ok": map_ok, "worker_stopped": stopped, "errors": errors, "timed_out": timed_out})
         app.exit(0 if outcome["ok"] else 1)
 
     def advance():
@@ -99,7 +103,7 @@ def smoke_test(scenario_path=None):
         elif phase == "loading" and window._scenario_loaded:
             window._start_scenario()
             phase = "running"
-            QTimer.singleShot(1500, finish)
+            QTimer.singleShot(2000, finish)
 
     timer = QTimer()
     timer.timeout.connect(advance)

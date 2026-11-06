@@ -1,18 +1,101 @@
 {
-  "protocol_version": "2.0.0",
+  "protocol_version": "1.0.0",
   "name": "步兵扣血与射击事件",
   "description": "红方步兵3；伤害/射击事件和血量、热量、发弹量状态配合更新；真实周期不含哨兵专属020B/020D。",
   "initial": {
-    "0x0001": {"game_type": 5, "game_progress": 4, "stage_remain_time": 420},
-    "0x0201": {"robot_id": 3, "current_hp": 300, "maximum_hp": 300},
-    "0x0208": {"projectile_allowance_17mm": 200},
-    "0x0209": {"rfid_status": 0}
+    "0x0001": {
+      "game_type": 5,
+      "game_progress": 4,
+      "stage_remain_time": 420
+    },
+    "0x0201": {
+      "robot_id": 3,
+      "current_hp": 300,
+      "maximum_hp": 300
+    },
+    "0x0208": {
+      "projectile_allowance_17mm": 200
+    },
+    "0x0209": {
+      "rfid_status": 0
+    }
   },
   "events": [
-    {"at_ms": 1000, "updates": {"0x0201": {"current_hp": 250}, "0x0206": {"armor_id": 2, "hp_deduction_reason": 0}}, "emit": ["0x0206"]},
-    {"at_ms": 2000, "updates": {"0x0202": {"shooter_17mm_barrel_heat": 10}, "0x0207": {"initial_speed": 29.0}, "0x0208": {"projectile_allowance_17mm": 199}}, "emit": ["0x0207"]},
-    {"at_ms": 3000, "updates": {"0x0104": {"level": 2, "offending_robot_id": 3, "count": 1}}, "emit": ["0x0104"]},
-    {"at_ms": 4000, "updates": {"0x0209": {"rfid_status": 524288}, "0x0204": {"recovery_buff": 10}}, "emit": []},
-    {"at_ms": 5000, "updates": {"0x0201": {"current_hp": 300}, "0x0209": {"rfid_status": 0}, "0x0204": {"recovery_buff": 0}}, "emit": []}
-  ]
+    {
+      "at_ms": 1000,
+      "updates": {
+        "0x0201": {
+          "current_hp": 250
+        },
+        "0x0206": {
+          "armor_id": 2,
+          "hp_deduction_reason": 0,
+          "hit_sequence": 1,
+          "hit_position_x": 20,
+          "hit_position_y": 30
+        }
+      },
+      "emit": [
+        "0x0206"
+      ]
+    },
+    {
+      "at_ms": 2000,
+      "updates": {
+        "0x0202": {
+          "shooter_17mm_barrel_heat": 10
+        },
+        "0x0207": {
+          "initial_speed": 29.0
+        },
+        "0x0208": {
+          "projectile_allowance_17mm": 199
+        }
+      },
+      "emit": [
+        "0x0207"
+      ]
+    },
+    {
+      "at_ms": 3000,
+      "updates": {
+        "0x0104": {
+          "level": 2,
+          "offending_robot_id": 3,
+          "count": 1
+        }
+      },
+      "emit": [
+        "0x0104"
+      ]
+    },
+    {
+      "at_ms": 4000,
+      "updates": {
+        "0x0209": {
+          "rfid_status": 1
+        },
+        "0x0204": {
+          "recovery_buff": 10
+        }
+      },
+      "emit": []
+    },
+    {
+      "at_ms": 5000,
+      "updates": {
+        "0x0201": {
+          "current_hp": 300
+        },
+        "0x0209": {
+          "rfid_status": 0
+        },
+        "0x0204": {
+          "recovery_buff": 0
+        }
+      },
+      "emit": []
+    }
+  ],
+  "protocol_year": 2027
 }

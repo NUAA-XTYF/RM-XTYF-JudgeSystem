@@ -94,7 +94,7 @@ class EngineTests(unittest.TestCase):
         before = self.sim.snapshot()
         with self.assertRaises(ValueError):
             self.sim.set_values(0x0206, {"reason": 13})
-        scene = Scenario.from_dict({"protocol_version": "2.0.0", "name": "invalid future",
+        scene = Scenario.from_dict({"protocol_year": 2027, "protocol_version": "1.0.0", "name": "invalid future",
                                     "initial": {"0x0201": {"current_hp": 50}},
                                     "events": [{"at_ms": 1000, "updates": {"0x0206": {"reason": 13}}}]},
                                    self.sim.specs)
@@ -102,7 +102,7 @@ class EngineTests(unittest.TestCase):
             self.sim.load_scenario(scene)
         self.assertEqual(self.sim.snapshot(), before)
         self.assertEqual(len(self.transport.frames), 0)
-        conflicting = Scenario.from_dict({"protocol_version": "2.0.0", "name": "bad",
+        conflicting = Scenario.from_dict({"protocol_year": 2027, "protocol_version": "1.0.0", "name": "bad",
                                           "initial": {"0x0201": {"current_hp": 10},
                                                       "0x0003": {"ally_7_robot_hp": 11}}}, self.sim.specs)
         with self.assertRaises(ValueError):
@@ -110,7 +110,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(self.sim.snapshot(), before)
 
     def test_scene_pause_keeps_periodic_sender_and_stop_freezes_time(self):
-        scene = Scenario.from_dict({"protocol_version": "2.0.0", "name": "timeline",
+        scene = Scenario.from_dict({"protocol_year": 2027, "protocol_version": "1.0.0", "name": "timeline",
                                     "initial": {"0x0201": {"current_hp": 90}},
                                     "events": [{"at_ms": 1000, "updates": {"0x0201": {"current_hp": 50}},
                                                 "emit": ["0x0206"]},
@@ -168,7 +168,7 @@ class EngineTests(unittest.TestCase):
 
         failing = Failing()
         self.sim.transport = failing
-        scene = Scenario.from_dict({"protocol_version": "2.0.0", "name": "fail",
+        scene = Scenario.from_dict({"protocol_year": 2027, "protocol_version": "1.0.0", "name": "fail",
                                     "events": [{"at_ms": 1000, "updates": {}}]}, self.sim.specs)
         self.sim.load_scenario(scene)
         self.sim.start_scenario()
@@ -181,7 +181,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(len(self.sim.records), 0)
 
     def test_switch_transport_preserves_values_records_sequence_and_scene(self):
-        scene = Scenario.from_dict({"protocol_version": "2.0.0", "name": "switch",
+        scene = Scenario.from_dict({"protocol_year": 2027, "protocol_version": "1.0.0", "name": "switch",
                                     "events": [{"at_ms": 1000, "updates": {}}]}, self.sim.specs)
         self.sim.load_scenario(scene)
         self.sim.start_scenario()

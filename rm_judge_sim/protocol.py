@@ -1,7 +1,7 @@
-"""RoboMaster 2026 V2.0.0 (20260626), ordinary referee UART downlink.
+"""RoboMaster 2027 V1.0.0 (20261029), ordinary referee UART downlink.
 
 Explicit little-endian packed layouts follow the detailed official tables.
-See docs/protocol-v2-audit.md for page references and overview conflicts.
+See docs/protocol-2027-audit.md for page references and overview conflicts.
 """
 
 from collections.abc import Mapping
@@ -9,7 +9,8 @@ import struct
 
 from .schema import FieldSpec, MessageSpec, Number
 
-PROTOCOL_VERSION = "2.0.0"
+PROTOCOL_YEAR = 2027
+PROTOCOL_VERSION = "1.0.0"
 SERIAL_BAUDRATE = 115200
 
 
@@ -82,10 +83,50 @@ def game_status(v):
                        v["stage_remain_time"], v["sync_timestamp"])
 
 
-EVENT_BITS = (("supply_zone", 0), ("rmul_supply_zone", 2), ("small_energy", 3),
-              ("big_energy", 5), ("central_highland", 7), ("trapezoid_highland", 9),
-              ("last_dart_hit_time", 11), ("last_dart_hit_target", 20),
-              ("center_point", 23), ("fortress", 25), ("outpost_point", 27), ("base_point", 29))
+EVENT_FIELDS = (
+    ("supply_zone", "己方补给区激活", 0, 1),
+    ("small_energy", "小能量机关", 1, 2), ("big_energy", "大能量机关", 3, 2),
+    ("fortress_r", "R堡垒增益点", 5, 4), ("fortress_b", "B堡垒增益点", 8, 4),
+    ("base_point_r", "R基地增益点", 11, 4), ("base_point_b", "B基地增益点", 14, 4),
+    ("high_point", "己方制高点", 17, 1),
+    ("central_highland_r", "R中央高地", 18, 3), ("central_highland_b", "B中央高地", 20, 3),
+    ("outpost_point_r", "R前哨增益点", 22, 4), ("outpost_point_b", "B前哨增益点", 25, 4),
+    ("outpost_control_r", "R前哨阵地控制", 28, 2), ("outpost_control_b", "B前哨阵地控制", 30, 2),
+)
+EVENT_FIELDS_2 = (
+    ("base_control_r", "R基地阵地控制", 0, 2), ("base_control_b", "B基地阵地控制", 2, 2),
+    ("last_dart_hit_time", "飞镖最后命中时间(s)", 4, 420),
+    ("last_dart_hit_target", "飞镖最后命中目标", 13, 6),
+    ("rmul_highland_activation_r", "RMUL R高地激活", 16, 3),
+    ("rmul_highland_control_r", "RMUL R高地控制", 18, 2),
+    ("rmul_highland_activation_b", "RMUL B高地激活", 20, 3),
+    ("rmul_highland_control_b", "RMUL B高地控制", 22, 2),
+    ("rmul_center_activation", "RMUL中央区激活", 24, 3),
+    ("rmul_center_control", "RMUL中央区控制", 26, 2),
+)
+
+
+def field_event(name, label, offset, maximum):
+    if name == "last_dart_hit_time":
+        return integer(name, label, maximum=maximum)
+    if name == "last_dart_hit_target":
+        labels = ("初始", "R前哨", "基地固定", "基地随机固定", "基地随机移动", "基地末端移动", "B前哨")
+    elif "energy" in name:
+        labels = ("未激活", "已激活", "正在激活")
+    elif "control" in name:
+        labels = ("中立", "己方控制", "对方控制") if name.startswith("rmul") else ("己方完全控制", "己方临时控制", "己方未控制")
+    elif maximum == 1:
+        labels = ("未激活", "己方激活")
+    elif name.startswith("central_highland"):
+        labels = ("未激活", "己方激活", "对方激活", "己方未控制对应阵地")
+    else:
+        labels = ("未激活", "己方激活", "对方激活", "双方激活", "己方未控制对应阵地")[:maximum + 1]
+    return integer(name, label, maximum=maximum, choices=tuple(enumerate(labels)))
+
+
+def event_status(v):
+    return struct.pack("<II", bits(v, *((n, o) for n, _, o, _ in EVENT_FIELDS)),
+                       bits(v, *((n, o) for n, _, o, _ in EVENT_FIELDS_2)))
 
 
 def robot_status(v):
@@ -133,30 +174,25 @@ MESSAGE_SPECS = {s.cmd_id: s for s in (
         choices=((0, "平局"), (1, "红方"), (2, "蓝方")))], 1, None, packed("B", "winner"),
         description="比赛结束事件，点击发送或由场景 emit 触发。"),
     spec(0x0003, "血量与伤害差", [
-        integer("ally_1_robot_hp", "己方英雄 HP", 300),
-        integer("ally_2_robot_hp", "己方工程 HP", 300),
+        integer("ally_1_robot_hp", "己方重装 HP", 300),
+
         integer("ally_3_robot_hp", "己方步兵3 HP", 300),
         integer("ally_4_robot_hp", "己方步兵4 HP", 300),
         integer("damage_difference", "己方减对方总伤害", 0, 32767, -32768),
         integer("ally_7_robot_hp", "己方哨兵 HP", 300),
-        integer("ally_outpost_hp", "己方前哨站 HP", 1500),
+        integer("outpost_r_hp", "R前哨站 HP", 1500),
         integer("ally_base_hp", "己方基地 HP", 5000),
-        integer("enemy_outpost_hp", "对方前哨站 HP", 1500),
+        integer("outpost_b_hp", "B前哨站 HP", 1500),
         integer("enemy_base_hp", "对方基地 HP", 5000),
-    ], 20, 3, packed("HHHHhHHHHH", "ally_1_robot_hp", "ally_2_robot_hp", "ally_3_robot_hp",
-        "ally_4_robot_hp", "damage_difference", "ally_7_robot_hp", "ally_outpost_hp", "ally_base_hp",
-        "enemy_outpost_hp", "enemy_base_hp"), description="V2为20字节；不含对方各机器人血量。当前身份对应HP与0x0201双向同步。"),
-    spec(0x0101, "场地事件", [
-        flag("supply_zone", "己方补给区占领"), flag("rmul_supply_zone", "RMUL补给区占领"),
-        integer("small_energy", "小能量机关", 0, 2), integer("big_energy", "大能量机关", 0, 2),
-        integer("central_highland", "中央高地占领", 0, 2),
-        integer("trapezoid_highland", "梯形高地占领（原始两位）", 0, 3),
-        integer("last_dart_hit_time", "对方飞镖命中时间", 0, 420, unit="s"),
-        integer("last_dart_hit_target", "对方飞镖命中目标", 0, 5),
-        integer("center_point", "RMUL中心点", 0, 3), integer("fortress", "堡垒占领", 0, 3),
-        integer("outpost_point", "前哨增益点", 0, 2), flag("base_point", "基地增益点占领"),
-    ], 4, 1, lambda v: struct.pack("<I", bits(v, *EVENT_BITS)),
-        description="能量机关0未激活/1已激活/2激活中；占领0无/1己方/2对方/3双方（允许时）。保留bit1、30、31为0。"),
+        integer("ally_control_degree", "己方累计控制度（原始u16）"),
+        integer("enemy_control_degree", "对方累计控制度（原始u16）"),
+    ], 24, 3, lambda v: struct.pack("<H2xHHhHHHHHHH", *(v[k] for k in (
+        "ally_1_robot_hp", "ally_3_robot_hp", "ally_4_robot_hp", "damage_difference",
+        "ally_7_robot_hp", "outpost_r_hp", "ally_base_hp", "outpost_b_hp", "enemy_base_hp",
+        "ally_control_degree", "enemy_control_degree"))),
+        description="2027共24字节；R/B前哨按开局位置固定，不随本机阵营交换。工程HP位置保留为0。"),
+    spec(0x0101, "场地事件与控制", [field_event(*f) for f in EVENT_FIELDS + EVENT_FIELDS_2],
+        8, 1, event_status, description="R/B表示开局位置；按两组u32编码。未定义的第二组bit28～31写0。"),
     spec(0x0104, "裁判警告", [integer("level", "警告等级", 1, 4, 1,
         choices=((1, "双方黄牌"), (2, "黄牌"), (3, "红牌"), (4, "判负"))),
         integer("offending_robot_id", "违规机器人ID", 0, 255), integer("count", "同等级违规次数", 0, 255),
@@ -171,7 +207,7 @@ MESSAGE_SPECS = {s.cmd_id: s for s in (
         floating("bullet_speed_limit", "弹丸初速度上限", 30.0, 0, 500, "m/s"),
         flag("power_gimbal", "云台24V输出", 1), flag("power_chassis", "底盘24V输出", 1),
         flag("power_shooter", "发射机构24V输出", 1),
-    ], 17, 10, robot_status, description="V2为17字节；初速度上限为float，输出位于偏移16。当前HP不能超过上限。"),
+    ], 17, 10, robot_status, description="2027为17字节；初速度上限为float，输出位于偏移16。当前HP不能超过上限。"),
     spec(0x0202, "缓冲能量与热量", [integer("buffer_energy", "缓冲能量", 60, unit="J"),
         integer("shooter_17mm_barrel_heat", "17mm枪管热量"),
         integer("shooter_42mm_barrel_heat", "42mm枪管热量")], 14, 10,
@@ -180,45 +216,47 @@ MESSAGE_SPECS = {s.cmd_id: s for s in (
         description="前8字节官方已保留，固定为0；此包不提供实时底盘电压、电流或功率。"),
     spec(0x0203, "本机位置与朝向", [floating("x", "X"), floating("y", "Y"),
         floating("angle", "朝向", 0, unit="°")], 12, 1, packed("fff", "x", "y", "angle"),
-        description="按官方详细字段表发送12字节（总览误列16）。朝向以测速模块正北为0°，不含z。"),
-    spec(0x0204, "增益与能量反馈", [
+        description="按官方总览和详细字段表发送12字节。朝向以测速模块正北为0°，不含z。"),
+    spec(0x0204, "机器人增益", [
         integer("recovery_buff", "回血增益", 0, 255, unit="%"),
         integer("cooling_buff", "额外冷却值"), integer("defence_buff", "防御增益", 0, 255, unit="%"),
         integer("vulnerability_buff", "负防御幅度", 0, 255, unit="%"),
         integer("attack_buff", "攻击增益", 0, 65535, unit="%"),
-        integer("remaining_energy", "能量阈值掩码（0～127）", 126, 127),
-    ], 8, 3, packed("BHBBHB", "recovery_buff", "cooling_buff", "defence_buff",
-        "vulnerability_buff", "attack_buff", "remaining_energy"),
-        description="能量bit0～6：≥125/100/50/30/15/5/1%时各位置1；100%例0x7E=126，bit7保留。"),
+    ], 7, 3, packed("BHBBH", "recovery_buff", "cooling_buff", "defence_buff",
+        "vulnerability_buff", "attack_buff"),
+        description="2027共7字节；已删除剩余能量字段。"),
     spec(0x0206, "伤害事件", [integer("armor_id", "装甲/测速模块ID", 0, 15),
         integer("hp_deduction_reason", "扣血原因", 0, 5,
-            choices=((0, "弹丸"), (1, "模块离线"), (5, "撞击")))], 1, None,
-        lambda v: bytes([int(v["armor_id"]) | (int(v["hp_deduction_reason"]) << 4)]),
+            choices=((0, "弹丸"), (1, "装甲模块离线"), (2, "超级电容管理模块离线"), (5, "撞击"))),
+        integer("hit_sequence", "命中事件序号（显式设置）"),
+        integer("hit_position_x", "命中X", 0, 32767, -32768, "mm"),
+        integer("hit_position_y", "命中Y", 0, 32767, -32768, "mm")], 7, None,
+        lambda v: struct.pack("<BHhh", int(v["armor_id"]) | (int(v["hp_deduction_reason"]) << 4),
+                              v["hit_sequence"], v["hit_position_x"], v["hit_position_y"]),
         description="本地伤害判定事件；此包不直接更新HP，需同时调整血量状态。"),
-    spec(0x0207, "射击事件", [integer("bullet_type", "弹丸类型（原始u8）", 1, 255),
+    spec(0x0207, "射击事件", [integer("bullet_type", "弹丸类型", 1, 2, 1, choices=((1, "17mm"), (2, "42mm"))),
         integer("shooter_number", "发射机构ID", 1, 3, 1, choices=((1, "17mm / 1"), (3, "42mm / 3"))),
         integer("launching_frequency", "发射频率", 10, 255, unit="Hz"),
         floating("initial_speed", "弹丸初速度", 28.0, 0, 500, "m/s"),
     ], 7, None, packed("BBBf", "bullet_type", "shooter_number", "launching_frequency", "initial_speed"),
-        description="弹丸发射后触发；官方bullet_type措辞存在歧义，保留原始u8，联调确认。"),
+        description="弹丸发射后触发；弹丸类型1=17mm、2=42mm。"),
     spec(0x0208, "发弹量与金币", [integer("projectile_allowance_17mm", "本机17mm发弹量", 200),
         integer("projectile_allowance_42mm", "本机42mm发弹量"),
         integer("remaining_gold_coin", "剩余金币", 500),
         integer("projectile_allowance_fortress", "堡垒17mm储备")], 8, 10,
         packed("HHHH", "projectile_allowance_17mm", "projectile_allowance_42mm",
                "remaining_gold_coin", "projectile_allowance_fortress"), "armed",
-        "下发给英雄、步兵、哨兵、空中机器人；4个u16，共8字节。"),
-    spec(0x0209, "RFID 区域状态", [integer("rfid_status", "RFID区域掩码（u32，可填0x…）", 0, 0xFFFFFFFF),
-        integer("rfid_status_2", "RFID隧道掩码（bits0～5）", 0, 63)], 5, 3,
-        packed("IB", "rfid_status", "rfid_status_2"), "rfid",
-        "仅装有RFID的机器人。补给区bit19=0x80000；RMUL中心bit23；全部位置位定义见协议核对记录。赛外置0。"),
-    spec(0x020B, "己方地面机器人位置", [floating("hero_x", "英雄 X"), floating("hero_y", "英雄 Y"),
-        floating("engineer_x", "工程 X"), floating("engineer_y", "工程 Y"),
+        "下发给重装、步兵、哨兵机器人；4个u16，共8字节。"),
+    spec(0x0209, "RFID 区域状态", [integer("rfid_status", "RFID区域掩码（u32，可填0x…）", 0, 0x7FFFFFFF),
+        integer("rfid_status_2", "RFID隧道掩码（bits0～8）", 0, 511)], 6, 3,
+        packed("IH", "rfid_status", "rfid_status_2"), "rfid",
+        "仅装有RFID的机器人。补给区bit0=1；RMUL中心bit13；全部位置位定义见协议核对记录。赛外置0。"),
+    spec(0x020B, "己方地面机器人位置", [floating("heavyengineer_x", "重装 X"), floating("heavyengineer_y", "重装 Y"),
         floating("standard_3_x", "步兵3 X"), floating("standard_3_y", "步兵3 Y"),
         floating("standard_4_x", "步兵4 X"), floating("standard_4_y", "步兵4 Y")], 40, 1,
-        lambda v: struct.pack("<10f", *(v[k] for k in ("hero_x", "hero_y", "engineer_x", "engineer_y",
-            "standard_3_x", "standard_3_y", "standard_4_x", "standard_4_y")), 0.0, 0.0), "sentry",
-        "正常仅哨兵接收。红方补给站围挡交点为原点，X朝蓝方；选择蓝方不自动镜像。末尾2个float保留为0。"),
+        lambda v: struct.pack("<2f8x4f8x", *(v[k] for k in ("heavyengineer_x", "heavyengineer_y",
+            "standard_3_x", "standard_3_y", "standard_4_x", "standard_4_y"))), "sentry",
+        "正常仅哨兵接收。红方补给站围挡交点为原点，X朝蓝方；选择蓝方不自动镜像。原工程坐标和末尾2个float保留为0。"),
     spec(0x020D, "哨兵状态与姿态", [
         integer("projectile_exchanged", "非远程累计兑换发弹量", 0, 2047),
         integer("remote_projectile_exchange_count", "远程发弹量兑换次数", 0, 15),
@@ -234,7 +272,7 @@ MESSAGE_SPECS = {s.cmd_id: s for s in (
         integer("enhanced_attack_time", "强化进攻剩余", 0, 255, unit="s"),
         integer("enhanced_defence_time", "强化防御剩余", 0, 255, unit="s"),
         integer("enhanced_movement_time", "强化移动剩余", 0, 255, unit="s"),
-    ], 14, 1, sentry_status, "sentry", "正常仅哨兵接收。V2新增8字节姿态计时；强化通过bit15标记，基础姿态仍1/2/3。"),
+    ], 14, 1, sentry_status, "sentry", "正常仅哨兵接收。含8字节姿态计时；强化通过bit15标记，基础姿态仍1/2/3。"),
     spec(0x0303, "小地图目标指令", [floating("target_position_x", "目标 X", 5.0),
         floating("target_position_y", "目标 Y", 5.0), integer("cmd_keyboard", "按键（原始u8）", 0, 255),
         integer("target_robot_id", "对方目标机器人ID（坐标模式=0）", 0, 255),

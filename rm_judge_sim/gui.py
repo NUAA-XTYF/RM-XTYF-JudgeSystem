@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from .engine import MapRepeatPolicy, Simulator
-from .protocol import MESSAGE_SPECS, PROTOCOL_VERSION, SERIAL_BAUDRATE
+from .protocol import MESSAGE_SPECS, PROTOCOL_YEAR, PROTOCOL_VERSION, SERIAL_BAUDRATE
 from .scenario import Scenario
 from .transport import MemoryTransport, SerialTransport
 
@@ -199,7 +199,7 @@ class MainWindow(QMainWindow):
         self._scenario_running = False
         self._scenario_paused = False
         self._log_records = deque(maxlen=1000)
-        self.setWindowTitle(f"巡天御风 · 裁判协议模拟器 V{PROTOCOL_VERSION}")
+        self.setWindowTitle(f"巡天御风 · 裁判协议模拟器 {PROTOCOL_YEAR} V{PROTOCOL_VERSION}")
         self.resize(1280, 880)
         self.setMinimumSize(1000, 720)
         self._build_ui()
@@ -232,7 +232,7 @@ class MainWindow(QMainWindow):
         title = QLabel("裁判协议模拟器")
         title.setObjectName("title")
         titles.addWidget(title)
-        subtitle = QLabel(f"RoboMaster {PROTOCOL_VERSION} · 机载端 UART 数据联调")
+        subtitle = QLabel(f"RoboMaster {PROTOCOL_YEAR} V{PROTOCOL_VERSION} · 机载端 UART 数据联调")
         subtitle.setObjectName("muted")
         titles.addWidget(subtitle)
         title_row.addLayout(titles)
@@ -263,8 +263,8 @@ class MainWindow(QMainWindow):
         row.addWidget(QLabel("机器人"))
         self.robot_combo = QComboBox()
         for side, offset in (("红方", 0), ("蓝方", 100)):
-            for role, label in ((1, "英雄"), (2, "工程"), (3, "步兵"),
-                                (4, "步兵"), (6, "空中"), (7, "哨兵")):
+            for role, label in ((1, "重装"), (5, "步兵5"), (3, "步兵"),
+                                (4, "步兵"), (6, "空中系统"), (7, "哨兵")):
                 self.robot_combo.addItem(f"{side}{label} · {offset + role}", offset + role)
         self.robot_combo.setCurrentIndex(self.robot_combo.findData(7))
         self.robot_combo.setObjectName("robotCombo")

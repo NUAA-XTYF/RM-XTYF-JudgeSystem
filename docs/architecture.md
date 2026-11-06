@@ -12,7 +12,7 @@ MessageSpec.encode_payload → encode_frame → bytes
               PacketRecord → 界面 / JSONL / BIN
 ```
 
-`protocol.py`唯一维护V2字段、位布局、详细表长度和官方频率；`schema.py`做数值校验；编码器输出bytes，不依赖串口。帧为 `A5 + data_length(u16) + seq(u8) + CRC8 + cmd_id(u16) + payload + CRC16(u16)`，小端，整帧长度payload+9。
+`protocol.py`唯一维护2027 V1.0.0字段、位布局、详细表长度和官方频率；`schema.py`做数值校验；编码器输出bytes，不依赖串口。帧为 `A5 + data_length(u16) + seq(u8) + CRC8 + cmd_id(u16) + payload + CRC16(u16)`，小端，整帧长度payload+9。
 
 `Simulator`提供身份/字段设置、单次/周期发送、tick、场景控制、snapshot及export_records。默认MemoryTransport。GUI通过FIFO队列修改状态，后台线程统一拥有模拟器，串口写入不阻塞界面。
 
@@ -26,4 +26,6 @@ MessageSpec.encode_payload → encode_frame → bytes
 
 SerialTransport显式open，pySerial默认8N1且关闭流控，写超时0.2s。短写继续直到整帧，无进展或异常关闭端口。Simulator停止发送和场景，无自动重连；GUI需要显式重新连接或返回预览。不解析主控上行、不等待ACK、不添加官方未规定的重发。
 
-PacketRecord保存成功发送时刻（相对启动的单调秒）、命令、序号、完整bytes及字段快照。记录环最多5000。JSONL存hex等元数据；BIN串接整帧，无额外封装。导出/清空与发送通过同一后台队列执行。
+PacketRecord保存成功发送时刻（相对启动的单调秒）、命令、序号、完整bytes及字段快照。记录环最多5000。JSONL存protocol_year、protocol_version及hex等元数据；BIN串接整帧，无额外封装。导出/清空与发送通过同一后台队列执行。
+
+场景必须同时匹配 protocol_year=2027 与 protocol_version="1.0.0"，缺年份或旧2026场景均拒绝。命中序号由界面/场景显式设置，与帧seq独立。HP同步仅1/3/4/7；R/B前哨不随身份交换。

@@ -11,6 +11,7 @@ import time
 
 from .scenario import Scenario, command_id
 from .schema import MessageSpec
+from .protocol import PROTOCOL_YEAR, PROTOCOL_VERSION
 from .transport import MemoryTransport, TransportError
 
 
@@ -25,7 +26,7 @@ class PacketRecord:
 
 @dataclass(frozen=True)
 class MapRepeatPolicy:
-    """V2.0.0 map routing: five copies at 100 ms, plus an independent 1 Hz stream."""
+    """2027 V1.0.0 map routing: five copies at 100 ms, plus an independent 1 Hz stream."""
 
     source_mode: str = "gimbal"
 
@@ -97,7 +98,7 @@ class Simulator:
     def _selected_hp_field(values: Mapping[int, Mapping]) -> str | None:
         robot_id = values.get(0x0201, {}).get("robot_id", 7)
         role = int(robot_id) % 100
-        return f"ally_{role}_robot_hp" if role in {1, 2, 3, 4, 7} else None
+        return f"ally_{role}_robot_hp" if role in {1, 3, 4, 7} else None
 
     def _prepare_updates(self, baseline: Mapping[int, Mapping], updates: Mapping[int, Mapping],
                          *, identity: bool = False) -> dict[int, dict]:
@@ -157,7 +158,7 @@ class Simulator:
     def _eligible(self, cmd_id: int) -> bool:
         role = int(self.values.get(0x0201, {}).get("robot_id", 7)) % 100
         recipient = self.specs[cmd_id].recipient
-        roles = {"sentry": {7}, "rfid": {1, 2, 3, 4, 5, 7}, "armed": {1, 3, 4, 5, 6, 7}}
+        roles = {"sentry": {7}, "rfid": {1, 3, 4, 5, 7}, "armed": {1, 3, 4, 5, 7}}
         if recipient == "rfid" and self.rfid_enabled is not None:
             return self.rfid_enabled
         return recipient == "all" or role in roles.get(recipient, set())
@@ -359,6 +360,6 @@ class Simulator:
             return
         with path.open("w", encoding="utf-8", newline="\n") as stream:
             for record in self.records:
-                stream.write(json.dumps({"timestamp": record.timestamp, "cmd": f"0x{record.cmd_id:04X}",
+                stream.write(json.dumps({"protocol_year": PROTOCOL_YEAR, "protocol_version": PROTOCOL_VERSION, "timestamp": record.timestamp, "cmd": f"0x{record.cmd_id:04X}",
                                          "seq": record.seq, "hex": record.frame.hex(),
                                          "values": record.values}, ensure_ascii=False) + "\n")

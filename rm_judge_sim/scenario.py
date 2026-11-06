@@ -8,7 +8,7 @@ from typing import Any
 
 from .schema import MessageSpec
 
-PROTOCOL_VERSION = "2.0.0"
+from .protocol import PROTOCOL_YEAR, PROTOCOL_VERSION
 
 
 def _specs_or_default(specs: Mapping[int, MessageSpec] | None) -> Mapping[int, MessageSpec]:
@@ -60,14 +60,15 @@ class Scenario:
     initial: dict[int, dict]
     events: tuple[ScenarioEvent, ...]
     protocol_version: str = PROTOCOL_VERSION
+    protocol_year: int = PROTOCOL_YEAR
 
     @classmethod
     def from_dict(cls, data: Mapping, specs: Mapping[int, MessageSpec] | None = None) -> "Scenario":
         specs = _specs_or_default(specs)
         if not isinstance(data, Mapping):
             raise ValueError("场景根节点必须是对象")
-        if data.get("protocol_version") != PROTOCOL_VERSION:
-            raise ValueError(f"场景协议版本必须是 {PROTOCOL_VERSION}")
+        if type(data.get("protocol_year")) is not int or data.get("protocol_year") != PROTOCOL_YEAR or data.get("protocol_version") != PROTOCOL_VERSION:
+            raise ValueError(f"场景必须使用 {PROTOCOL_YEAR} V{PROTOCOL_VERSION}；旧2026场景不兼容，请使用新版预设")
         name = data.get("name", "未命名场景")
         description = data.get("description", "")
         if not isinstance(name, str) or not name.strip() or not isinstance(description, str):
@@ -102,6 +103,7 @@ class Scenario:
         def stringify(updates: Mapping[int, Mapping]) -> dict:
             return {f"0x{cmd_id:04X}": dict(fields) for cmd_id, fields in updates.items()}
         return {
+            "protocol_year": self.protocol_year,
             "protocol_version": self.protocol_version,
             "name": self.name,
             "description": self.description,

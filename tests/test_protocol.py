@@ -1,4 +1,4 @@
-"""Specification fixtures for the official 2026 V2.0.0 ordinary downlink.
+"""Specification fixtures for the official 2027 V1.0.0 ordinary downlink.
 
 Expected payloads and frames are literal JSON hex, independently authored from
 the official detailed offsets/types and appendix CRC tables. They are never
@@ -21,7 +21,7 @@ from rm_judge_sim.protocol import (
 from reference_crc import CRC8_TABLE, CRC16_TABLE, reference_crc8, reference_crc16
 
 
-FIXTURES = json.loads((Path(__file__).parent / "fixtures" / "v2_vectors.json").read_text(encoding="utf-8"))
+FIXTURES = json.loads((Path(__file__).parent / "fixtures" / "2027_vectors.json").read_text(encoding="utf-8"))
 VECTORS = FIXTURES["vectors"]
 BY_COMMAND = {int(vector["cmd_id"], 16): vector for vector in VECTORS}
 
@@ -76,9 +76,9 @@ class ProtocolTests(unittest.TestCase):
                 self.assertEqual(crc8(frame[:4]), frame[4])
                 self.assertEqual(crc16(frame[:-2]), int.from_bytes(frame[-2:], "little"))
 
-    def test_v2_twenty_byte_hp_and_signed_damage(self):
+    def test_2027_twenty_four_byte_hp_and_signed_damage(self):
         payload = payload_for(0x0003)
-        self.assertEqual(len(payload), 20)
+        self.assertEqual(len(payload), 24)
         self.assertEqual(payload[8:10], bytes.fromhex("2e fb"))
         self.assertEqual(struct.unpack_from("<h", payload, 8)[0], -1234)
         self.assertEqual(payload[16:20], bytes.fromhex("18 17 1a 19"))
@@ -87,7 +87,7 @@ class ProtocolTests(unittest.TestCase):
                 values = {**BY_COMMAND[0x0003]["values"], "damage_difference": damage}
                 self.assertEqual(MESSAGE_SPECS[0x0003].encode_payload(values)[8:10], expected)
 
-    def test_v2_seventeen_byte_robot_status_float_and_output(self):
+    def test_2027_seventeen_byte_robot_status_float_and_output(self):
         payload = payload_for(0x0201)
         self.assertEqual(len(payload), 17)
         self.assertEqual(payload[12:16], bytes.fromhex("00 00 f2 41"))
@@ -95,7 +95,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(payload[16], 0b101)
         self.assertEqual(payload[16] & 0b11111000, 0)
 
-    def test_v2_fourteen_byte_sentry_fields_and_reserved_bytes(self):
+    def test_2027_fourteen_byte_sentry_fields_and_reserved_bytes(self):
         payload = payload_for(0x020D)
         self.assertEqual(len(payload), 14)
         primary, secondary, durations = struct.unpack("<IHQ", payload)
@@ -128,18 +128,19 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(payload_for(0x0303)[8:], bytes.fromhex("57 00 03 01"))
 
     def test_event_hurt_rfid_bits_and_reserved_values(self):
-        event = int.from_bytes(payload_for(0x0101), "little")
-        self.assertEqual(event & (1 << 1), 0)
-        self.assertEqual(event >> 30, 0)
-        self.assertEqual((event >> 3) & 3, 2)
-        self.assertEqual((event >> 11) & 511, 321)
-        self.assertEqual((event >> 20) & 7, 5)
-        self.assertEqual(payload_for(0x0206), b"\x53")
-        self.assertEqual(payload_for(0x0209), bytes.fromhex("09 00 12 80 25"))
-        self.assertEqual(payload_for(0x0209)[4] & 0xC0, 0)
+        first, second = struct.unpack("<II", payload_for(0x0101))
+        self.assertEqual((first >> 5) & 7, 4)
+        self.assertEqual((first >> 28) & 3, 2)
+        self.assertEqual((second >> 4) & 511, 321)
+        self.assertEqual(second >> 28, 0)
+        self.assertEqual(payload_for(0x0206), bytes.fromhex("53 ffff 0080 ff7f"))
+        self.assertEqual(payload_for(0x0209), bytes.fromhex("090012402501"))
         self.assertEqual(payload_for(0x0202)[:8], bytes(8))
+        self.assertEqual(payload_for(0x020B)[8:16], bytes(8))
         self.assertEqual(payload_for(0x020B)[32:], bytes(8))
-        self.assertEqual(payload_for(0x0204)[7], 0x7E)
+        self.assertEqual(len(payload_for(0x0204)), 7)
+        self.assertEqual(payload_for(0x0003)[2:4], bytes(2))
+        self.assertEqual(payload_for(0x0003)[20:], bytes.fromhex("41018e02"))
 
     def test_target_robot_map_mode_literal_vector_and_invalid_mixed_mode(self):
         vector = FIXTURES["extra_vectors"][0]
@@ -183,7 +184,7 @@ class ProtocolTests(unittest.TestCase):
         for invalid in (float("nan"), float("inf"), float("-inf")):
             with self.subTest(value=invalid), self.assertRaises(ValueError):
                 MESSAGE_SPECS[0x0203].encode_payload({"x": invalid, "y": 0, "angle": 0})
-        for command, field, value in ((0x0206, "hp_deduction_reason", 2), (0x020D, "posture", 0)):
+        for command, field, value in ((0x0206, "hp_deduction_reason", 3), (0x020D, "posture", 0)):
             with self.subTest(command=command, field=field), self.assertRaises(ValueError):
                 MESSAGE_SPECS[command].encode_payload({**BY_COMMAND[command]["values"], field: value})
 

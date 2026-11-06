@@ -1,28 +1,243 @@
 {
-  "protocol_version": "2.0.0",
+  "protocol_version": "1.0.0",
   "name": "哨兵导航与补给",
   "description": "红方哨兵：准备、自检、比赛、目标切换、扣血、射击、进入补给区、退出补给区、结算。演示值，不代表官方机器人等级参数。",
   "initial": {
-    "0x0001": {"game_type": 4, "game_progress": 1, "stage_remain_time": 20},
-    "0x0201": {"robot_id": 7, "current_hp": 300, "maximum_hp": 300},
-    "0x0203": {"x": 1.0, "y": 1.0, "angle": 0.0},
-    "0x0209": {"rfid_status": 0, "rfid_status_2": 0},
-    "0x020D": {"posture": 3, "movement_time": 60},
-    "0x0303": {"target_position_x": 6.0, "target_position_y": 4.0, "target_robot_id": 0, "cmd_source": 257}
+    "0x0001": {
+      "game_type": 4,
+      "game_progress": 1,
+      "stage_remain_time": 20
+    },
+    "0x0201": {
+      "robot_id": 7,
+      "current_hp": 300,
+      "maximum_hp": 300
+    },
+    "0x0203": {
+      "x": 1.0,
+      "y": 1.0,
+      "angle": 0.0
+    },
+    "0x0209": {
+      "rfid_status": 0,
+      "rfid_status_2": 0
+    },
+    "0x020D": {
+      "posture": 3,
+      "movement_time": 60
+    },
+    "0x0303": {
+      "target_position_x": 6.0,
+      "target_position_y": 4.0,
+      "target_robot_id": 0,
+      "cmd_source": 257
+    }
   },
   "events": [
-    {"at_ms": 0, "updates": {}, "emit": []},
-    {"at_ms": 1000, "updates": {"0x0001": {"game_progress": 2, "stage_remain_time": 15}}, "emit": []},
-    {"at_ms": 2000, "updates": {"0x0001": {"game_progress": 3, "stage_remain_time": 5}}, "emit": []},
-    {"at_ms": 3000, "updates": {"0x0001": {"game_progress": 4, "stage_remain_time": 420}}, "emit": ["0x0303"]},
-    {"at_ms": 4000, "updates": {"0x0001": {"stage_remain_time": 419}, "0x0203": {"x": 2.0, "y": 1.5, "angle": 30.0}}, "emit": []},
-    {"at_ms": 5000, "updates": {"0x0001": {"stage_remain_time": 418}, "0x0201": {"current_hp": 240}, "0x0206": {"armor_id": 1, "hp_deduction_reason": 0}}, "emit": ["0x0206"]},
-    {"at_ms": 6000, "updates": {"0x0001": {"stage_remain_time": 417}, "0x0207": {"bullet_type": 1, "shooter_number": 1, "launching_frequency": 10, "initial_speed": 28.5}, "0x0208": {"projectile_allowance_17mm": 199}, "0x0202": {"shooter_17mm_barrel_heat": 10}}, "emit": ["0x0207"]},
-    {"at_ms": 7000, "updates": {"0x0001": {"stage_remain_time": 416}, "0x0203": {"x": 5.5, "y": 3.5, "angle": 90.0}, "0x0303": {"target_position_x": 8.0, "target_position_y": 6.0}}, "emit": ["0x0303"]},
-    {"at_ms": 8000, "updates": {"0x0001": {"stage_remain_time": 415}, "0x0209": {"rfid_status": 524288}, "0x0101": {"supply_zone": 1, "rmul_supply_zone": 1}, "0x0204": {"recovery_buff": 10}}, "emit": []},
-    {"at_ms": 9000, "updates": {"0x0001": {"stage_remain_time": 414}, "0x0201": {"current_hp": 270}, "0x0202": {"shooter_17mm_barrel_heat": 0}}, "emit": []},
-    {"at_ms": 10000, "updates": {"0x0001": {"stage_remain_time": 413}, "0x0201": {"current_hp": 300}, "0x0208": {"projectile_allowance_17mm": 250}}, "emit": []},
-    {"at_ms": 11000, "updates": {"0x0001": {"stage_remain_time": 412}, "0x0209": {"rfid_status": 0}, "0x0101": {"supply_zone": 0, "rmul_supply_zone": 0}, "0x0204": {"recovery_buff": 0}, "0x0203": {"x": 7.0, "y": 5.0, "angle": 45.0}}, "emit": []},
-    {"at_ms": 12000, "updates": {"0x0001": {"game_progress": 5, "stage_remain_time": 0}, "0x0002": {"winner": 1}, "0x0209": {"rfid_status": 0}}, "emit": ["0x0002"]}
-  ]
+    {
+      "at_ms": 0,
+      "updates": {},
+      "emit": []
+    },
+    {
+      "at_ms": 1000,
+      "updates": {
+        "0x0001": {
+          "game_progress": 2,
+          "stage_remain_time": 15
+        }
+      },
+      "emit": []
+    },
+    {
+      "at_ms": 2000,
+      "updates": {
+        "0x0001": {
+          "game_progress": 3,
+          "stage_remain_time": 5
+        }
+      },
+      "emit": []
+    },
+    {
+      "at_ms": 3000,
+      "updates": {
+        "0x0001": {
+          "game_progress": 4,
+          "stage_remain_time": 420
+        }
+      },
+      "emit": [
+        "0x0303"
+      ]
+    },
+    {
+      "at_ms": 4000,
+      "updates": {
+        "0x0001": {
+          "stage_remain_time": 419
+        },
+        "0x0203": {
+          "x": 2.0,
+          "y": 1.5,
+          "angle": 30.0
+        }
+      },
+      "emit": []
+    },
+    {
+      "at_ms": 5000,
+      "updates": {
+        "0x0001": {
+          "stage_remain_time": 418
+        },
+        "0x0201": {
+          "current_hp": 240
+        },
+        "0x0206": {
+          "armor_id": 1,
+          "hp_deduction_reason": 0,
+          "hit_sequence": 1,
+          "hit_position_x": 20,
+          "hit_position_y": 30
+        }
+      },
+      "emit": [
+        "0x0206"
+      ]
+    },
+    {
+      "at_ms": 6000,
+      "updates": {
+        "0x0001": {
+          "stage_remain_time": 417
+        },
+        "0x0207": {
+          "bullet_type": 1,
+          "shooter_number": 1,
+          "launching_frequency": 10,
+          "initial_speed": 28.5
+        },
+        "0x0208": {
+          "projectile_allowance_17mm": 199
+        },
+        "0x0202": {
+          "shooter_17mm_barrel_heat": 10
+        }
+      },
+      "emit": [
+        "0x0207"
+      ]
+    },
+    {
+      "at_ms": 7000,
+      "updates": {
+        "0x0001": {
+          "stage_remain_time": 416
+        },
+        "0x0203": {
+          "x": 5.5,
+          "y": 3.5,
+          "angle": 90.0
+        },
+        "0x0303": {
+          "target_position_x": 8.0,
+          "target_position_y": 6.0
+        }
+      },
+      "emit": [
+        "0x0303"
+      ]
+    },
+    {
+      "at_ms": 8000,
+      "updates": {
+        "0x0001": {
+          "stage_remain_time": 415
+        },
+        "0x0209": {
+          "rfid_status": 1
+        },
+        "0x0101": {
+          "supply_zone": 1
+        },
+        "0x0204": {
+          "recovery_buff": 10
+        }
+      },
+      "emit": []
+    },
+    {
+      "at_ms": 9000,
+      "updates": {
+        "0x0001": {
+          "stage_remain_time": 414
+        },
+        "0x0201": {
+          "current_hp": 270
+        },
+        "0x0202": {
+          "shooter_17mm_barrel_heat": 0
+        }
+      },
+      "emit": []
+    },
+    {
+      "at_ms": 10000,
+      "updates": {
+        "0x0001": {
+          "stage_remain_time": 413
+        },
+        "0x0201": {
+          "current_hp": 300
+        },
+        "0x0208": {
+          "projectile_allowance_17mm": 250
+        }
+      },
+      "emit": []
+    },
+    {
+      "at_ms": 11000,
+      "updates": {
+        "0x0001": {
+          "stage_remain_time": 412
+        },
+        "0x0209": {
+          "rfid_status": 0
+        },
+        "0x0101": {
+          "supply_zone": 0
+        },
+        "0x0204": {
+          "recovery_buff": 0
+        },
+        "0x0203": {
+          "x": 7.0,
+          "y": 5.0,
+          "angle": 45.0
+        }
+      },
+      "emit": []
+    },
+    {
+      "at_ms": 12000,
+      "updates": {
+        "0x0001": {
+          "game_progress": 5,
+          "stage_remain_time": 0
+        },
+        "0x0002": {
+          "winner": 1
+        },
+        "0x0209": {
+          "rfid_status": 0
+        }
+      },
+      "emit": [
+        "0x0002"
+      ]
+    }
+  ],
+  "protocol_year": 2027
 }

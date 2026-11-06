@@ -14,7 +14,7 @@ def specs():
 
 class ScenarioTests(unittest.TestCase):
     def valid(self):
-        return {"protocol_version": "2.0.0", "name": "test", "description": "scenario",
+        return {"protocol_year": 2027, "protocol_version": "1.0.0", "name": "test", "description": "scenario",
                 "initial": {"0x0001": {"value": 2}},
                 "events": [{"at_ms": 0, "updates": {"0x0001": {"value": 3}}, "emit": ["0x0001"]},
                            {"at_ms": 1000, "updates": {"0x0001": {"value": 4}}}]}

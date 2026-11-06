@@ -1,10 +1,13 @@
 {
   "ok": true,
-  "protocol_version": "2.0.0",
+  "protocol_year": 2027,
+  "protocol_version": "1.0.0",
   "scenario_loaded": true,
   "preview": true,
-  "packet_count": 72,
-  "valid_frames": 72,
+  "packet_count": 101,
+  "valid_frames": 101,
+  "map_packets": 11,
+  "map_ok": true,
   "worker_stopped": true,
   "errors": [],
   "timed_out": false

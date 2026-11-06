@@ -1,6 +1,7 @@
 {
   "ok": true,
-  "protocol_version": "2.0.0",
+  "protocol_year": 2027,
+  "protocol_version": "1.0.0",
   "message_count": 16,
   "serial_loopback_ok": true,
   "checks": [
@@ -18,14 +19,14 @@
     },
     {
       "cmd_id": "0x0003",
-      "payload_bytes": 20,
-      "frame_bytes": 29,
+      "payload_bytes": 24,
+      "frame_bytes": 33,
       "crc_ok": true
     },
     {
       "cmd_id": "0x0101",
-      "payload_bytes": 4,
-      "frame_bytes": 13,
+      "payload_bytes": 8,
+      "frame_bytes": 17,
       "crc_ok": true
     },
     {
@@ -54,14 +55,14 @@
     },
     {
       "cmd_id": "0x0204",
-      "payload_bytes": 8,
-      "frame_bytes": 17,
+      "payload_bytes": 7,
+      "frame_bytes": 16,
       "crc_ok": true
     },
     {
       "cmd_id": "0x0206",
-      "payload_bytes": 1,
-      "frame_bytes": 10,
+      "payload_bytes": 7,
+      "frame_bytes": 16,
       "crc_ok": true
     },
     {
@@ -78,8 +79,8 @@
     },
     {
       "cmd_id": "0x0209",
-      "payload_bytes": 5,
-      "frame_bytes": 14,
+      "payload_bytes": 6,
+      "frame_bytes": 15,
       "crc_ok": true
     },
     {

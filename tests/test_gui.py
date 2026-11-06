@@ -96,7 +96,7 @@ class GuiSmokeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "gui_scene.json"
             path.write_text(json.dumps({
-                "protocol_version": PROTOCOL_VERSION,
+                "protocol_year": 2027, "protocol_version": PROTOCOL_VERSION,
                 "name": "GUI smoke",
                 "initial": {f"0x{cmd:04X}": {field.name: value}},
                 "events": [{"at_ms": 60000, "updates": {}, "emit": [f"0x{cmd:04X}"]}],
@@ -117,7 +117,7 @@ class GuiSmokeTests(unittest.TestCase):
             timeline_path = Path(directory) / "timeline.json"
             events = [{"at_ms": 60000, "updates": {}, "emit": [f"0x{cmd:04X}"]}]
             original.write_text(json.dumps({
-                "protocol_version": PROTOCOL_VERSION,
+                "protocol_year": 2027, "protocol_version": PROTOCOL_VERSION,
                 "name": "可重复时间线",
                 "initial": {f"0x{cmd:04X}": {field.name: value}},
                 "events": events,
@@ -144,7 +144,7 @@ class GuiSmokeTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "repeat.json"
             path.write_text(json.dumps({
-                "protocol_version": PROTOCOL_VERSION,
+                "protocol_year": 2027, "protocol_version": PROTOCOL_VERSION,
                 "initial": {},
                 "events": [{"at_ms": 0, "updates": {}, "emit": ["0x0002"]}],
             }), encoding="utf-8")
@@ -227,6 +227,18 @@ class GuiSmokeTests(unittest.TestCase):
         QTest.mouseClick(self.window.send_button, Qt.LeftButton)
         self.wait_for(lambda: self.window.packet_table.rowCount() == 1)
         self.assertEqual(self.window._log_records[-1].values["wide"], value)
+
+    def test_2027_identity_list_and_rfid_u16(self):
+        ids={self.window.robot_combo.itemData(i) for i in range(self.window.robot_combo.count())}
+        self.assertFalse(ids & {2,102})
+        self.assertTrue({1,5,101,105} <= ids)
+        self.assertIn("2027", self.window.windowTitle())
+        self.select_message(0x0209)
+        editor=self.window._editors["rfid_status_2"]
+        editor.setText("0x125"); editor.editingFinished.emit()
+        QTest.mouseClick(self.window.send_button, Qt.LeftButton)
+        self.wait_for(lambda:self.window.packet_table.rowCount()==1)
+        self.assertEqual(self.window._log_records[-1].frame[11:13],bytes.fromhex("2501"))
 
     def test_close_stops_and_joins_worker(self):
         self.window.close()

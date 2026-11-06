@@ -1,4 +1,4 @@
-"""Acceptance checks using the real V2 registry and shipped timeline files."""
+"""Acceptance checks using the real 2027 registry and shipped timeline files."""
 
 from collections import Counter
 from pathlib import Path
@@ -73,6 +73,56 @@ class IntegrationTests(unittest.TestCase):
                 self.assertEqual(sim.snapshot(), final)
                 sim.stop()
                 sim.transport.close()
+
+    def test_2027_identity_hp_and_fixed_outposts(self):
+        sim = Simulator()
+        self.assertEqual(sim.values[0x0201]["current_hp"], sim.values[3]["ally_7_robot_hp"])
+        sim.set_values(3, {"outpost_r_hp": 123, "outpost_b_hp": 456})
+        sim.set_identity(101, 4)
+        sim.set_values(0x0201, {"current_hp": 250})
+        self.assertEqual(sim.values[3]["ally_1_robot_hp"], 250)
+        self.assertEqual((sim.values[3]["outpost_r_hp"], sim.values[3]["outpost_b_hp"]), (123,456))
+        self.assertNotIn("ally_2_robot_hp",sim.values[3])
+
+    def test_air_system_excluded_from_allowance_and_rfid_default(self):
+        sim=Simulator()
+        for robot in (6,106):
+            sim.set_identity(robot,4)
+            sim.start()
+            commands={r.cmd_id for r in sim.tick()}
+            self.assertNotIn(0x0208,commands)
+            self.assertNotIn(0x0209,commands)
+            sim.stop()
+        sim.set_rfid_enabled(True)
+        sim.start([0x0209])
+        self.assertEqual([r.cmd_id for r in sim.tick()],[0x0209])
+
+    def test_scene_year_and_version_required(self):
+        valid={"protocol_year":2027,"protocol_version":"1.0.0","name":"test","events":[]}
+        self.assertEqual(Scenario.from_dict(valid).to_dict()["protocol_year"],2027)
+        for changes in ({"protocol_year":2026},{"protocol_year":None},{"protocol_year":"2027"},{"protocol_version":"2.0.0"}):
+            with self.assertRaises(ValueError):
+                Scenario.from_dict({**valid,**changes})
+
+    def test_hit_sequence_is_independent_and_signed(self):
+        sim=Simulator()
+        for hit in (65535,0):
+            sim.set_values(0x0206,{"hit_sequence":hit,"hit_position_x":-32768,"hit_position_y":32767,"hp_deduction_reason":2})
+            packet=sim.send_once(0x0206)
+            self.assertEqual(packet.frame[8:10],hit.to_bytes(2,'little'))
+            self.assertEqual(packet.frame[10:14],bytes.fromhex("0080ff7f"))
+        self.assertEqual([r.seq for r in sim.records],[0,1])
+
+    def test_shipped_scene_pause_keeps_state_streaming(self):
+        for path in (ROOT/"scenarios").glob("*.json"):
+            clock=Clock();sim=Simulator(clock=clock)
+            sim.load_scenario(Scenario.from_file(path));sim.start_scenario();sim.tick()
+            sim.pause_scenario(); before=sim.snapshot();elapsed=sim.scenario_elapsed
+            clock.now=1.0
+            self.assertTrue(sim.tick())
+            self.assertEqual(sim.snapshot(),before)
+            self.assertEqual(sim.scenario_elapsed,elapsed)
+            sim.stop()
 
     def test_pyserial_loopback_has_exact_frame_and_8n1_parameters(self):
         transport = SerialTransport("loop://", SERIAL_BAUDRATE)
