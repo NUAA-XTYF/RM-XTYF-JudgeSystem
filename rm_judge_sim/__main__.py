@@ -8,13 +8,13 @@ import sys
 import tempfile
 
 
-def _report(data, path=None):
+def _report(data, path=None, *, print_json=True):
     text = json.dumps(data, ensure_ascii=False, indent=2)
     if path:
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text + "\n", encoding="utf-8")
-    if sys.stdout is not None:
+    if print_json and sys.stdout is not None:
         print(text)
 
 
@@ -123,8 +123,27 @@ def main(argv=None):
     parser.add_argument("--self-check", action="store_true", help="检查全部消息编码和 CRC，不启动界面")
     parser.add_argument("--smoke-test", action="store_true", help="以预览模式执行 GUI 和场景验收")
     parser.add_argument("--scenario", help="GUI 验收使用的场景 JSON")
+    parser.add_argument("--inspect", help="审计 .bin 或 .jsonl 协议抓包文件，不启动界面")
+    parser.add_argument("--json", action="store_true", help="--inspect 时输出 JSON 而非 Markdown 摘要")
     parser.add_argument("--report", help="将验收结果保存为 JSON")
     arguments = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    if arguments.inspect is not None:
+        from .inspector import audit_capture, format_report
+        try:
+            report = audit_capture(Path(arguments.inspect))
+            if arguments.json or arguments.report:
+                _report(report, arguments.report, print_json=arguments.json)
+            if not arguments.json:
+                print(format_report(report))
+        except (OSError, ValueError) as exc:
+            if arguments.json or arguments.report:
+                _report({"ok": False, "error": str(exc)})
+            else:
+                print(str(exc), file=sys.stderr)
+            return 1
+        errors = ("crc8_errors", "crc16_errors", "truncated_frames", "malformed_records",
+                  "length_mismatches", "unknown_cmd_ids")
+        return int(any(report[key] for key in errors))
     if arguments.self_check or arguments.smoke_test:
         try:
             result = self_check() if arguments.self_check else smoke_test(arguments.scenario)

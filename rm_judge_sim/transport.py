@@ -2,6 +2,7 @@
 
 from collections import deque
 from collections.abc import Callable
+from threading import Lock
 from typing import Any
 
 
@@ -25,6 +26,45 @@ class MemoryTransport:
 
     def close(self) -> None:
         self.is_open = False
+
+
+class _LoopbackConnection:
+    bytesize = 8
+    parity = "N"
+    stopbits = 1
+    rtscts = xonxoff = dsrdtr = False
+
+    def __init__(self, url: str, baudrate: int) -> None:
+        self.url = url
+        self.baudrate = baudrate
+        self.is_open = True
+        self._buffer = bytearray()
+        self._lock = Lock()
+
+    @property
+    def in_waiting(self) -> int:
+        with self._lock:
+            return len(self._buffer)
+
+    def write(self, data: bytes) -> int:
+        with self._lock:
+            if not self.is_open:
+                raise TransportError("模拟端口尚未打开")
+            self._buffer.extend(data)
+            return len(data)
+
+    def read(self, size: int = 1) -> bytes:
+        with self._lock:
+            if size <= 0:
+                return b""
+            data = bytes(self._buffer[:size])
+            del self._buffer[:size]
+            return data
+
+    def close(self) -> None:
+        with self._lock:
+            self.is_open = False
+            self._buffer.clear()
 
 
 class SerialTransport:
@@ -52,7 +92,13 @@ class SerialTransport:
         try:
             factory = self._serial_factory
             if factory is None:
-                import serial  # Optional until a real serial connection is requested.
+                try:
+                    import serial
+                except ModuleNotFoundError as exc:
+                    if exc.name != "serial" or self.port != "loop://":
+                        raise
+                    self._connection = _LoopbackConnection(self.port, self.baudrate)
+                    return
                 factory = serial.serial_for_url
             self._connection = factory(url=self.port, baudrate=self.baudrate,
                                        timeout=0, write_timeout=0.2)
