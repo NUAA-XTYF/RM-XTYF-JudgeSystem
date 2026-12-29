@@ -25,6 +25,12 @@
 
 原始结果：[自检 JSON](reports/package-self-check.json)、[GUI 短场景 JSON](reports/package-gui-smoke.json)。
 
+## Window #3 验证要点
+
+- 命令行分别运行 `--inspect`、`--lint-scenario`、`--diff-captures` 和 `--replay-stats`，各加 `--md-out 报告.md`，核对生成的 Markdown 报告。
+- 在 GUI 中用检查器按钮检查抓包文件，打开单帧详情对话框核对数据。筛选后导出 CSV，确认导出内容符合筛选条件。按 `F1` 查看快捷键帮助。
+- 收包时检查日志标签的 `pkt/s`。每次刷新按最近 2 秒内的到达帧数计算，最多计入 200 帧。清空日志后速率应消失。
+
 ## 验收边界
 
 本次结论限定为软件发包正确。`loop://` 为软件回环，不是物理串口或主控板联调；尚未验证实际主控板解析值、电气连接及导航行为。接线和实机验证步骤见 [连接说明](connection.md)。

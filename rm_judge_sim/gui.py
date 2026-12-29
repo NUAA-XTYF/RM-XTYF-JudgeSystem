@@ -924,9 +924,18 @@ class MainWindow(QMainWindow):
             count = f"[已筛选 · 显示 {shown_total - hidden} / {shown_total} 帧]"
         else:
             count = f"{shown_total} 帧显示"
-        self.log_label.setText(f"{count} · 导出最多 5000 帧")
+        arrivals = getattr(self, "_packet_arrivals", None)
+        if arrivals:
+            cutoff = time.monotonic() - 2.0
+            while arrivals and arrivals[0] <= cutoff:
+                arrivals.popleft()
+        rate = f" · {len(arrivals) / 2.0:.1f} pkt/s" if arrivals else ""
+        self.log_label.setText(f"{count} · 导出最多 5000 帧{rate}")
 
     def _append_packet(self, record):
+        if not hasattr(self, "_packet_arrivals"):
+            self._packet_arrivals = deque(maxlen=200)
+        self._packet_arrivals.append(time.monotonic())
         self._log_records.append(record)
         if self.packet_table.rowCount() >= 1000:
             self.packet_table.removeRow(0)
@@ -1151,6 +1160,8 @@ class MainWindow(QMainWindow):
         self._show_notice(f"协议文档已导出：{path}")
 
     def _clear_log(self):
+        if hasattr(self, "_packet_arrivals"):
+            self._packet_arrivals.clear()
         self._log_records.clear()
         self.packet_table.setRowCount(0)
         self.worker.submit("clear_records")
