@@ -187,6 +187,7 @@ class MainWindow(QMainWindow):
     """A schema-driven editor: protocol field names only live in protocol.py."""
 
     replay_stats_ready = Signal(str, str)
+    capture_diff_ready = Signal(str, str)
     csv_export_finished = Signal(str)
 
     def __init__(self, *, specs=None, worker=None):
@@ -216,6 +217,7 @@ class MainWindow(QMainWindow):
         self._update_space_shortcut()
         self._apply_style()
         self.replay_stats_ready.connect(self._show_replay_stats)
+        self.capture_diff_ready.connect(self._show_capture_diff)
         self.csv_export_finished.connect(self._finish_csv_export)
         self.worker.packet.connect(self._append_packet)
         self.worker.snapshot_changed.connect(self._apply_snapshot)
@@ -422,6 +424,8 @@ class MainWindow(QMainWindow):
         log_controls.addWidget(self.replay_stats_button)
         self.export_csv_button = self._button("导出分析 CSV", self._choose_export_csv, "exportCsvButton")
         log_controls.addWidget(self.export_csv_button)
+        self.capture_diff_button = self._button("对比抓包", self._choose_capture_diff, "captureDiffButton")
+        log_controls.addWidget(self.capture_diff_button)
         log_controls.addWidget(self._button("导出记录 / 字节流", self._choose_export, "exportButton"))
         log_controls.addWidget(self._button("清空", self._clear_log, "clearLogButton"))
         log_layout.addLayout(log_controls)
@@ -833,9 +837,46 @@ class MainWindow(QMainWindow):
         if not filename:
             self._show_notice(f"回放统计失败：{report}")
             return
+        self._show_report_dialog(f"回放统计 · {filename}", report)
+
+    def _choose_capture_diff(self):
+        captures = []
+        for label in ("A", "B"):
+            path, _ = QFileDialog.getOpenFileName(
+                self, f"选择抓包 {label}", "", "抓包文件 (*.jsonl *.bin)"
+            )
+            if not path:
+                self._show_notice("已取消对比抓包")
+                return
+            captures.append(Path(path))
+        capture_a, capture_b = captures
+
+        def compare():
+            try:
+                from .scenario_lint import diff_captures, format_diff_report
+
+                report = format_diff_report(diff_captures(capture_a, capture_b))
+            except Exception as exc:
+                self.capture_diff_ready.emit("", str(exc))
+            else:
+                self.capture_diff_ready.emit(f"{capture_a.name} ↔ {capture_b.name}", report)
+
+        self.capture_diff_button.setEnabled(False)
+        self.capture_diff_button.setText("对比中…")
+        QThreadPool.globalInstance().start(compare)
+
+    def _show_capture_diff(self, filenames, report):
+        self.capture_diff_button.setEnabled(True)
+        self.capture_diff_button.setText("对比抓包")
+        if not filenames:
+            self._show_notice(f"对比抓包失败：{report}")
+            return
+        self._show_report_dialog(f"对比抓包 · {filenames}", report)
+
+    def _show_report_dialog(self, title, report):
         dialog = QDialog(self)
         dialog.setAttribute(Qt.WA_DeleteOnClose)
-        dialog.setWindowTitle(f"回放统计 · {filename}")
+        dialog.setWindowTitle(title)
         dialog.resize(900, 480)
         layout = QVBoxLayout(dialog)
         viewer = QPlainTextEdit()
