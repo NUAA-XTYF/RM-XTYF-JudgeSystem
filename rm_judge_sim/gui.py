@@ -419,7 +419,15 @@ class MainWindow(QMainWindow):
 
         log_box = QGroupBox("发送记录")
         log_layout = QVBoxLayout(log_box)
-        self.packet_filter = QLineEdit()
+        class PacketFilterEdit(QLineEdit):
+            def keyPressEvent(self, event):
+                if event.key() == Qt.Key_Escape and self.text():
+                    self.clear()
+                    event.accept()
+                    return
+                super().keyPressEvent(event)
+
+        self.packet_filter = PacketFilterEdit()
         self.packet_filter.setObjectName("packetFilter")
         self.packet_filter.setPlaceholderText("按 cmd_id / 名称 / 摘要筛选抓包…")
         self.packet_filter.setToolTip(
@@ -453,6 +461,9 @@ class MainWindow(QMainWindow):
             "导出筛选 CSV", self._export_filtered_csv, "exportFilteredCsvButton"
         )
         log_controls.addWidget(self.export_filtered_csv_button)
+        self.copy_filtered_button = self._button("复制筛选", self._copy_filtered_packets, "copyFilteredButton")
+        self.copy_filtered_button.setToolTip("复制当前显示的完整 HEX 帧，每行一帧")
+        log_controls.addWidget(self.copy_filtered_button)
         self.capture_diff_button = self._button("对比抓包", self._choose_capture_diff, "captureDiffButton")
         log_controls.addWidget(self.capture_diff_button)
         self.golden_capture_button = self._button("生成金标", self._choose_golden_capture, "goldenCaptureButton")
@@ -862,6 +873,15 @@ class MainWindow(QMainWindow):
         cells = [self.packet_table.item(row, column) for column in range(5)]
         return [item.text() if item else "" for item in cells]
 
+    def _copy_filtered_packets(self):
+        table = self.packet_table
+        frames = [table.item(row, 4).text() for row in range(table.rowCount()) if not table.isRowHidden(row)]
+        if not frames:
+            self._show_notice("当前没有可复制的数据包")
+            return
+        QApplication.clipboard().setText("\n".join(frames))
+        self._show_notice(f"已复制 {len(frames)} 帧 HEX 到剪贴板")
+
     def _export_filtered_csv(self):
         import csv
 
@@ -913,6 +933,7 @@ class MainWindow(QMainWindow):
             "Ctrl+R　重新读取当前场景文件\n"
             "Ctrl+E　导出 JSONL 记录或 BIN 字节流\n"
             "Space　开始、暂停或继续播放场景\n"
+            "Esc　清空抓包筛选框中的内容（筛选框获得焦点时）\n"
             "F1　打开快捷键说明\n"
             "双击数据包行　查看该帧详情",
         )
