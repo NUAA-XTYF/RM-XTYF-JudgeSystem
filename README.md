@@ -75,9 +75,9 @@ R/B前哨是开局位置，不随阵营切换。当前HP仅与己方1/3/4/7对�
 
 | 参数 | 用途 |
 | --- | --- |
-| `--inspect INSPECT` | 审计抓包文件 |
+| `--inspect INSPECT` | 审计抓包文件，JSONL 中有有效时间戳时显示抓包时长（秒） |
 | `--lint-scenario PATH [--strict]` | 检查场景 JSON。默认仅有警告时退出码为 `0`，加 `--strict` 后有警告也会在输出报告后以 `1` 退出 |
-| `--diff-captures PATH_A PATH_B` | 对比两份抓包的审计结果 |
+| `--diff-captures PATH_A PATH_B` | 用 Markdown 表格列出非零指标差值（B − A），汇总错误数变化。两份抓包均有时长时显示时长差（秒） |
 | `--replay-stats PATH` | 统计命令频率、抖动和带宽 |
 | `--export-csv CAPTURE_PATH` | 逐帧导出抓包，默认在原文件旁生成同名 `.csv` |
 | `--generate-golden SCENARIO_PATH` | 从场景生成基准抓包，默认输出到 `golden` 目录 |

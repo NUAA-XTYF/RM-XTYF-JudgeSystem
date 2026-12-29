@@ -126,6 +126,8 @@ def diff_captures(path_a: Path, path_b: Path) -> dict[str, Any]:
                "truncated_frames", "malformed_records", "seq_gaps", "seq_duplicates",
                "non_monotonic_hits")
     deltas = {key: b[key] - a[key] for key in metrics}
+    a_dur, b_dur = a["time_span"]["duration_s"], b["time_span"]["duration_s"]
+    duration_delta = b_dur - a_dur if a_dur is not None and b_dur is not None else None
     before, after = a["per_cmd_counts"], b["per_cmd_counts"]
     commands = {"added": {}, "removed": {}, "changed": {}}
     for cmd in sorted(before.keys() | after.keys()):
@@ -134,6 +136,7 @@ def diff_captures(path_a: Path, path_b: Path) -> dict[str, Any]:
             group = "added" if cmd not in before else "removed" if cmd not in after else "changed"
             commands[group][cmd] = delta
     return {"path_a": str(path_a), "path_b": str(path_b), "metric_deltas": deltas,
+            "duration_delta_s": duration_delta,
             "per_cmd_deltas": commands, "identical": not any(deltas.values()) and not any(commands.values())}
 
 
@@ -151,11 +154,18 @@ def format_diff_report(result: dict[str, Any]) -> str:
     lines = ["## UART capture diff (B − A)", f"- A — {result['path_a']}", f"- B — {result['path_b']}"]
     if result["identical"]:
         lines.append("- Identical metrics and command counts")
-    for key, delta in result["metric_deltas"].items():
-        if delta:
-            lines.append(f"- {key} {delta:+d}")
+    deltas = result["metric_deltas"]
+    if any(deltas.values()):
+        lines.extend(["", "| metric | delta (B − A) |", "| --- | ---: |"])
+        lines.extend(f"| {key} | {delta:+d} |" for key, delta in deltas.items() if delta)
+        errors = ("crc8_errors", "crc16_errors", "truncated_frames", "malformed_records")
+        error_delta = sum(deltas[key] for key in errors)
+        lines.extend(["", f"- Error delta {error_delta:+d} (CRC, truncated frames, malformed records)"])
     for group, counts in result["per_cmd_deltas"].items():
         if counts:
             changes = ", ".join(f"{cmd} {delta:+d}" for cmd, delta in counts.items())
             lines.append(f"- Commands {group} — {changes}")
+    duration_delta = result["duration_delta_s"]
+    if duration_delta is not None:
+        lines.append(f"- Duration delta {duration_delta:+.3f} s")
     return "\n".join(lines)

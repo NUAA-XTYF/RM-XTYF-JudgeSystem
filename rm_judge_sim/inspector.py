@@ -35,6 +35,7 @@ class _Audit:
         self.report: dict[str, Any] = {
             "protocol_year": PROTOCOL_YEAR,
             "protocol_version": PROTOCOL_VERSION,
+            "time_span": {"first_s": None, "last_s": None, "duration_s": None},
             "total_frames": 0,
             "valid_frames": 0,
             "crc8_errors": 0,
@@ -55,6 +56,16 @@ class _Audit:
     def record(self, cmd_id: int, payload: bytes, seq: int, *,
                timestamp: Any = None, values: Any = None) -> None:
         report = self.report
+        current = _timestamp_seconds(timestamp) if timestamp is not None else None
+        if current is not None:
+            span = report["time_span"]
+            if span["first_s"] is None:
+                span["first_s"] = span["last_s"] = current
+            else:
+                span["first_s"] = min(span["first_s"], current)
+                span["last_s"] = max(span["last_s"], current)
+            span["duration_s"] = round(span["last_s"] - span["first_s"], 6)
+
         cmd = f"0x{cmd_id:04X}"
         report["per_cmd_counts"][cmd] += 1
         expected = self.expected_lengths.get(cmd_id)
@@ -87,7 +98,6 @@ class _Audit:
                 report["non_monotonic_hits"] += 1
             self.prev_hit = hit
         elif cmd_id == 0x0303:
-            current = _timestamp_seconds(timestamp)
             if current is not None and self.prev_marker is not None:
                 ms = round((current - self.prev_marker) * 1000, 6)
                 stats = report["map_marker_intervals"]
@@ -182,7 +192,7 @@ def format_report(report: dict[str, Any]) -> str:
     intervals = f"{stats['count']} intervals"
     if stats["count"]:
         intervals += f", min {stats['min_ms']} ms, max {stats['max_ms']} ms"
-    return "\n".join([
+    lines = [
         f"## UART capture audit · {r['protocol_year']} v{r['protocol_version']}",
         f"- Frames valid / total — {r['valid_frames']} / {r['total_frames']}",
         f"- CRC8 errors {r['crc8_errors']}, CRC16 errors {r['crc16_errors']}, "
@@ -194,7 +204,11 @@ def format_report(report: dict[str, Any]) -> str:
         f"- Sequence gaps {r['seq_gaps']}, duplicates {r['seq_duplicates']}, wraps {r['seq_wraps']}",
         f"- 0x0206 hit sequence decreases (including wraps) {r['non_monotonic_hits']}",
         f"- 0x0303 map markers — {intervals}",
-    ])
+    ]
+    duration = r["time_span"]["duration_s"]
+    if duration is not None:
+        lines.append(f"- Capture duration — {duration:.3f} s")
+    return "\n".join(lines)
 
 
 def main() -> int:
