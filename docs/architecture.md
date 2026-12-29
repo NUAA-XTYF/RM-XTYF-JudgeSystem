@@ -29,3 +29,10 @@ SerialTransport显式open，pySerial默认8N1且关闭流控，写超时0.2s。�
 PacketRecord保存成功发送时刻（相对启动的单调秒）、命令、序号、完整bytes及字段快照。记录环最多5000。JSONL存protocol_year、protocol_version及hex等元数据；BIN串接整帧，无额外封装。导出/清空与发送通过同一后台队列执行。
 
 场景必须同时匹配 protocol_year=2027 与 protocol_version="1.0.0"，缺年份或旧2026场景均拒绝。命中序号由界面/场景显式设置，与帧seq独立。HP同步仅1/3/4/7；R/B前哨不随身份交换。
+
+## Window #4 的 GUI 与 CLI 入口
+
+- `protocol_docgen.py` 生成协议速查文档。CLI 使用 `--protocol-doc` 生成文档，用 `--md-out` 指定 Markdown 输出文件。GUI 通过「协议速查」（`Ctrl+D`）查看。
+- `scenario_lint.py` 校验场景。CLI 使用 `--lint-scenario` 指定场景文件，加上 `--strict` 启用严格模式。GUI 通过「校验场景」（`Ctrl+Shift+L`）执行校验。
+- GUI 支持将回放统计导出为 CSV，并提供「打开目录」入口。
+- 在日志视图中可开启或关闭自动滚动，按 `Ctrl+K` 清空日志。
