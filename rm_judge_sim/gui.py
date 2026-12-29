@@ -223,6 +223,9 @@ class MainWindow(QMainWindow):
         protocol_shortcut = QShortcut(QKeySequence("Ctrl+D"), self)
         protocol_shortcut.setAutoRepeat(False)
         protocol_shortcut.activated.connect(self._show_protocol_doc)
+        copy_protocol_shortcut = QShortcut(QKeySequence("Ctrl+Shift+D"), self)
+        copy_protocol_shortcut.setAutoRepeat(False)
+        copy_protocol_shortcut.activated.connect(self._copy_protocol_doc)
         lint_shortcut = QShortcut(QKeySequence("Ctrl+Shift+L"), self)
         lint_shortcut.setAutoRepeat(False)
         lint_shortcut.activated.connect(self._lint_scenario)
@@ -273,6 +276,7 @@ class MainWindow(QMainWindow):
         title_row.addLayout(titles)
         title_row.addStretch()
         title_row.addWidget(self._button("导出协议文档", self._export_protocol_doc, "exportProtocolDocButton"))
+        title_row.addWidget(self._button("复制协议 (MD)", self._copy_protocol_doc, "copyProtocolDocButton"))
         self.mode_label = QLabel("预览模式 · 不写串口")
         self.mode_label.setObjectName("modeBadge")
         title_row.addWidget(self.mode_label)
@@ -980,6 +984,7 @@ class MainWindow(QMainWindow):
             "Ctrl+L　聚焦抓包筛选框并全选其中的文本\n"
             "Ctrl+K　清空抓包记录\n"
             "Ctrl+D　协议速查\n"
+            "Ctrl+Shift+D　复制协议 Markdown 到剪贴板\n"
             "Ctrl+Shift+L　校验场景\n"
             "Ctrl+Shift+C　复制筛选后可见数据包的 HEX 到剪贴板\n"
             "Space　开始、暂停或继续播放场景\n"
@@ -1161,6 +1166,17 @@ class MainWindow(QMainWindow):
             self._show_notice(f"生成协议文档失败：{exc}")
             return
         self._show_report_dialog("协议速查", report)
+
+    def _copy_protocol_doc(self):
+        from .protocol_docgen import render_protocol_markdown
+
+        try:
+            report = render_protocol_markdown()
+        except ValueError as exc:
+            self._show_notice(f"生成协议文档失败：{exc}")
+            return
+        QApplication.clipboard().setText(report)
+        self.statusBar().showMessage("已复制协议 Markdown", 2000)
 
     def _show_report_dialog(self, title, report, csv_text=None):
         dialog = QDialog(self)
