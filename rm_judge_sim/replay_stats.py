@@ -106,12 +106,25 @@ def format_replay_stats_markdown(stats: dict[str, Any]) -> str:
     def display(value, unit=""):
         return "—" if value is None else f"{value:.3f}{unit}"
 
+    pct = stats["utilization_pct"]
+    utilization = display(pct, "%")
+    if pct is not None:
+        level = "normal" if pct < 50 else "elevated" if pct < 80 else "high"
+        utilization += f" ({level})"
+
+    ranked = sorted(stats["per_cmd"].items(), key=lambda item: item[1]["byte_share_pct"], reverse=True)
+    top = []
+    for cmd, row in ranked[:3]:
+        hz = "" if row["avg_hz"] is None else f", {row['avg_hz']:.1f} Hz"
+        top.append(f"{cmd} ({row['byte_share_pct']:.1f}%{hz})")
+
     lines = [
         f"## UART replay statistics · {stats['baud_rate']} bps 8N1",
         f"- Valid frames {stats['total_valid_frames']}, wire bytes {stats['total_wire_bytes']}",
         f"- Duration {display(stats['duration_s'], ' s')}, "
         f"average bandwidth {display(stats['avg_bandwidth_bps'], ' bps')}, "
-        f"utilization {display(stats['utilization_pct'], '%')}",
+        f"utilization {utilization}",
+        f"- **Top bandwidth commands**: {', '.join(top) or '—'}",
         "",
         "| Command | Count | Wire bytes | Byte share | Avg Hz | Min Δt (ms) | "
         "p50 Δt (ms) | p95 Δt (ms) | Max Δt (ms) | Jitter σ (ms) |",

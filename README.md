@@ -105,6 +105,7 @@ python -m rm_judge_sim --export-csv capture.bin --csv-out frames.csv
 ```
 
 `--replay-stats` 默认按 115200 波特率计算带宽，省略 `--csv-out` 时不生成统计 CSV。
+Markdown 报告列出带宽占比最高的三条命令及其平均频率（如有），并在总线利用率可计算时标注等级（`normal`、`elevated` 或 `high`）。
 
 ## 开发与打包
 
