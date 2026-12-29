@@ -220,6 +220,12 @@ class MainWindow(QMainWindow):
         clear_shortcut = QShortcut(QKeySequence("Ctrl+K"), self)
         clear_shortcut.setAutoRepeat(False)
         clear_shortcut.activated.connect(self._clear_log)
+        protocol_shortcut = QShortcut(QKeySequence("Ctrl+D"), self)
+        protocol_shortcut.setAutoRepeat(False)
+        protocol_shortcut.activated.connect(self._show_protocol_doc)
+        lint_shortcut = QShortcut(QKeySequence("Ctrl+Shift+L"), self)
+        lint_shortcut.setAutoRepeat(False)
+        lint_shortcut.activated.connect(self._lint_scenario)
         QShortcut(QKeySequence("Ctrl+Shift+C"), self).activated.connect(self._copy_filtered_packets)
         QShortcut(QKeySequence("F1"), self).activated.connect(self._show_shortcuts)
         self._space_shortcut = QShortcut(QKeySequence("Space"), self)
@@ -973,6 +979,8 @@ class MainWindow(QMainWindow):
             "Ctrl+E　导出 JSONL 记录或 BIN 字节流\n"
             "Ctrl+L　聚焦抓包筛选框并全选其中的文本\n"
             "Ctrl+K　清空抓包记录\n"
+            "Ctrl+D　协议速查\n"
+            "Ctrl+Shift+L　校验场景\n"
             "Ctrl+Shift+C　复制筛选后可见数据包的 HEX 到剪贴板\n"
             "Space　开始、暂停或继续播放场景\n"
             "Esc　清空抓包筛选框中的内容（筛选框获得焦点时）\n"
