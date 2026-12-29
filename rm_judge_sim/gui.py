@@ -1190,6 +1190,10 @@ class MainWindow(QMainWindow):
         viewer.setPlainText(report)
         layout.addWidget(viewer)
 
+        def copy_report():
+            QApplication.clipboard().setText(report)
+            self.statusBar().showMessage("已复制报告", 2000)
+
         def save_report(label, content, suffix, file_filter):
             suggested_name = "".join("_" if ch in '\\/:*?"<>|' else ch for ch in title).strip() + suffix
             filename, _ = QFileDialog.getSaveFileName(
@@ -1209,6 +1213,9 @@ class MainWindow(QMainWindow):
 
         buttons = QHBoxLayout()
         buttons.addStretch()
+        copy_button = QPushButton("复制报告")
+        copy_button.clicked.connect(copy_report)
+        buttons.addWidget(copy_button)
         save_button = QPushButton("保存报告 (.md)")
         save_button.clicked.connect(
             lambda: save_report("报告", report, ".md", "Markdown (*.md);;文本文件 (*.txt)")
