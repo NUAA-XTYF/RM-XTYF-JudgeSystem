@@ -12,11 +12,12 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QSignalBlocker, Qt, QThread, QThreadPool, Signal
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout,
     QFrame, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
     QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
-    QSpinBox, QSplitter, QTableWidget, QTableWidgetItem, QTreeWidget,
+    QSpinBox, QSplitter, QTableWidget, QTableWidgetItem, QTextEdit, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -206,6 +207,13 @@ class MainWindow(QMainWindow):
         self.resize(1280, 880)
         self.setMinimumSize(1000, 720)
         self._build_ui()
+        QShortcut(QKeySequence("Ctrl+O"), self).activated.connect(self._choose_scenario)
+        QShortcut(QKeySequence("Ctrl+E"), self).activated.connect(self._choose_export)
+        self._space_shortcut = QShortcut(QKeySequence("Space"), self)
+        self._space_shortcut.setAutoRepeat(False)
+        self._space_shortcut.activated.connect(self._toggle_scenario)
+        QApplication.instance().focusChanged.connect(self._update_space_shortcut)
+        self._update_space_shortcut()
         self._apply_style()
         self.replay_stats_ready.connect(self._show_replay_stats)
         self.csv_export_finished.connect(self._finish_csv_export)
@@ -391,6 +399,12 @@ class MainWindow(QMainWindow):
 
         log_box = QGroupBox("发送记录")
         log_layout = QVBoxLayout(log_box)
+        self.packet_filter = QLineEdit()
+        self.packet_filter.setObjectName("packetFilter")
+        self.packet_filter.setPlaceholderText("按 cmd_id / 名称 / 摘要筛选抓包…")
+        self.packet_filter.setClearButtonEnabled(True)
+        self.packet_filter.textChanged.connect(self._filter_packets)
+        log_layout.addWidget(self.packet_filter)
         self.packet_table = QTableWidget(0, 5)
         self.packet_table.setObjectName("packetTable")
         self.packet_table.setHorizontalHeaderLabels(["时间", "命令", "序号", "字节", "完整帧 · HEX"])
@@ -682,6 +696,7 @@ class MainWindow(QMainWindow):
 
     def _on_scenario_loaded(self, path):
         self._scenario_loaded = True
+        self._update_space_shortcut()
         self.scenario_label.setText(Path(path).name)
         self.scenario_label.setToolTip(path)
         self.save_timeline_button.setEnabled(True)
@@ -710,6 +725,18 @@ class MainWindow(QMainWindow):
             warning.setModal(False)
             warning.show()
 
+    def _update_space_shortcut(self):
+        editors = (QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QComboBox)
+        self._space_shortcut.setEnabled(
+            self._scenario_loaded and not isinstance(QApplication.focusWidget(), editors)
+        )
+
+    def _toggle_scenario(self):
+        if self.scenario_pause_button.isEnabled():
+            self._pause_scenario()
+        elif self.scenario_start_button.isEnabled():
+            self._start_scenario()
+
     def _start_scenario(self):
         self._pending_values.clear()
         self.worker.submit("start_scenario", self._enabled_ids())
@@ -730,6 +757,32 @@ class MainWindow(QMainWindow):
     def save_scenario(self, path, *, current_state=True):
         self.worker.submit("save_scenario", str(path), current_state)
 
+    def _filter_packet_row(self, row, record, query):
+        hidden = False
+        if query:
+            spec = self.specs.get(record.cmd_id)
+            name = getattr(record, "name", "")
+            spec_name = getattr(spec, "name", "")
+            summary = getattr(record, "summary", "") or getattr(record, "values", "")
+            description = getattr(spec, "description", "") or ""
+            text = f"0x{record.cmd_id:04X} {name} {spec_name} {summary} {description}"
+            hidden = query != str(record.cmd_id) and query not in text.casefold()
+        self.packet_table.setRowHidden(row, hidden)
+
+    def _filter_packets(self, text):
+        query = text.strip().casefold()
+        row_count = self.packet_table.rowCount()
+        records = self._log_records[-row_count:] if row_count else []
+        for row, record in enumerate(records):
+            self._filter_packet_row(row, record, query)
+        self._update_log_label()
+
+    def _update_log_label(self):
+        shown_total = self.packet_table.rowCount()
+        hidden = self.packet_table.verticalHeader().hiddenSectionCount()
+        count = f"{shown_total - hidden}/{shown_total}" if hidden else str(shown_total)
+        self.log_label.setText(f"{count} 帧显示 · 导出最多 5000 帧")
+
     def _append_packet(self, record):
         self._log_records.append(record)
         if self.packet_table.rowCount() >= 1000:
@@ -743,8 +796,10 @@ class MainWindow(QMainWindow):
         for column, value in enumerate(values):
             item = QTableWidgetItem(value)
             self.packet_table.setItem(row, column, item)
-        self.packet_table.scrollToBottom()
-        self.log_label.setText(f"{len(self._log_records)} 帧显示 · 导出最多 5000 帧")
+        self._filter_packet_row(row, record, self.packet_filter.text().strip().casefold())
+        if not self.packet_table.isRowHidden(row):
+            self.packet_table.scrollToBottom()
+        self._update_log_label()
 
     def _choose_export(self):
         default = f"judge_frames_{datetime.now():%Y%m%d_%H%M%S}.jsonl"
