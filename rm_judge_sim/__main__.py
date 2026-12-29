@@ -124,8 +124,11 @@ def main(argv=None):
     parser.add_argument("--smoke-test", action="store_true", help="以预览模式执行 GUI 和场景验收")
     parser.add_argument("--scenario", help="GUI 验收使用的场景 JSON")
     parser.add_argument("--inspect", help="审计 .bin 或 .jsonl 协议抓包文件，不启动界面")
-    parser.add_argument("--json", action="store_true", help="--inspect 时输出 JSON 而非 Markdown 摘要")
-    parser.add_argument("--report", help="将验收结果保存为 JSON")
+    parser.add_argument("--lint-scenario", type=Path, metavar="PATH", help="检查场景 JSON，不启动界面")
+    parser.add_argument("--diff-captures", type=Path, nargs=2, metavar=("PATH_A", "PATH_B"),
+                        help="对比两个抓包文件的审计结果")
+    parser.add_argument("--json", action="store_true", help="输出 JSON 而非 Markdown 摘要")
+    parser.add_argument("--report", help="将结果保存为 JSON")
     arguments = parser.parse_args(sys.argv[1:] if argv is None else argv)
     if arguments.inspect is not None:
         from .inspector import audit_capture, format_report
@@ -144,6 +147,32 @@ def main(argv=None):
         errors = ("crc8_errors", "crc16_errors", "truncated_frames", "malformed_records",
                   "length_mismatches", "unknown_cmd_ids")
         return int(any(report[key] for key in errors))
+    if arguments.lint_scenario is not None or arguments.diff_captures is not None:
+        from .scenario_lint import diff_captures, format_diff_report, format_lint_report, lint_scenario
+        try:
+            if arguments.lint_scenario is not None:
+                report = lint_scenario(arguments.lint_scenario)
+                formatter = format_lint_report
+            else:
+                report = diff_captures(*arguments.diff_captures)
+                formatter = format_diff_report
+        except (OSError, ValueError, OverflowError) as exc:
+            report = {"ok": False, "error": str(exc)}
+        try:
+            if arguments.json or arguments.report:
+                _report(report, arguments.report, print_json=arguments.json)
+        except (OSError, ValueError) as exc:
+            if arguments.json:
+                _report({"ok": False, "error": str(exc)})
+            else:
+                print(str(exc), file=sys.stderr)
+            return 1
+        if not arguments.json:
+            if "error" in report:
+                print(report["error"], file=sys.stderr)
+            else:
+                print(formatter(report))
+        return int(not report.get("ok", True))
     if arguments.self_check or arguments.smoke_test:
         try:
             result = self_check() if arguments.self_check else smoke_test(arguments.scenario)
