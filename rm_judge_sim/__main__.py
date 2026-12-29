@@ -8,14 +8,18 @@ import sys
 import tempfile
 
 
-def _report(data, path=None, *, print_json=True):
-    text = json.dumps(data, ensure_ascii=False, indent=2)
+def _write_output(text, path=None, *, print_output=True):
     if path:
         target = Path(path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text + "\n", encoding="utf-8")
-    if print_json and sys.stdout is not None:
-        print(text)
+        target.write_text(text, encoding="utf-8")
+    if print_output and sys.stdout is not None:
+        print(text, end="")
+
+
+def _report(data, path=None, *, print_json=True):
+    text = json.dumps(data, ensure_ascii=False, indent=2)
+    _write_output(text + "\n", path, print_output=print_json)
 
 
 def self_check():
@@ -129,14 +133,29 @@ def main(argv=None):
                         help="对比两个抓包文件的审计结果")
     parser.add_argument("--replay-stats", type=Path, metavar="PATH", help="统计抓包的命令频率、抖动和带宽")
     parser.add_argument("--generate-golden", type=Path, metavar="SCENARIO_PATH", help="从场景生成基准抓包")
+    parser.add_argument("--dump-protocol-md", action="store_true", help="导出协议文档，不启动界面")
     parser.add_argument("--out-dir", type=Path, default=Path("golden"), metavar="DIR",
                         help="基准抓包输出目录（默认 golden）")
     parser.add_argument("--duration-ms", type=int, metavar="INT", help="基准抓包时长（毫秒）")
     parser.add_argument("--baud-rate", type=int, default=115200, metavar="INT", help="带宽统计波特率（默认 115200）")
     parser.add_argument("--csv-out", type=Path, metavar="PATH", help="将各命令的回放统计保存为 CSV")
     parser.add_argument("--json", action="store_true", help="输出 JSON 而非 Markdown 摘要")
-    parser.add_argument("--report", help="将结果保存为 JSON")
+    parser.add_argument("--report", help="保存结果文件（协议文档默认 Markdown，其他结果为 JSON）")
     arguments = parser.parse_args(sys.argv[1:] if argv is None else argv)
+    if arguments.dump_protocol_md:
+        from .protocol_docgen import build_protocol_schema, render_protocol_markdown
+        try:
+            if arguments.json:
+                _report(build_protocol_schema(), arguments.report)
+            else:
+                _write_output(render_protocol_markdown(), arguments.report)
+        except (OSError, ValueError) as exc:
+            if arguments.json:
+                _report({"ok": False, "error": str(exc)})
+            else:
+                print(str(exc), file=sys.stderr)
+            return 1
+        return 0
     if arguments.inspect is not None:
         from .inspector import audit_capture, format_report
         try:
