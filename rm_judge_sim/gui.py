@@ -414,6 +414,9 @@ class MainWindow(QMainWindow):
         self.packet_filter = QLineEdit()
         self.packet_filter.setObjectName("packetFilter")
         self.packet_filter.setPlaceholderText("按 cmd_id / 名称 / 摘要筛选抓包…")
+        self.packet_filter.setToolTip(
+            "支持十六进制 (0x0206)、十进制 cmd_id、消息名称或摘要关键词；过滤不影响导出的 5000 帧缓冲"
+        )
         self.packet_filter.setClearButtonEnabled(True)
         self.packet_filter.textChanged.connect(self._filter_packets)
         log_layout.addWidget(self.packet_filter)
@@ -437,6 +440,7 @@ class MainWindow(QMainWindow):
         self.capture_diff_button = self._button("对比抓包", self._choose_capture_diff, "captureDiffButton")
         log_controls.addWidget(self.capture_diff_button)
         self.golden_capture_button = self._button("生成金标", self._choose_golden_capture, "goldenCaptureButton")
+        self.golden_capture_button.setToolTip("选择场景并后台生成 5 秒 BIN/JSONL/清单基准抓包")
         log_controls.addWidget(self.golden_capture_button)
         log_controls.addWidget(self._button("导出记录 / 字节流", self._choose_export, "exportButton"))
         log_controls.addWidget(self._button("清空", self._clear_log, "clearLogButton"))
