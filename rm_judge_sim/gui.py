@@ -457,6 +457,8 @@ class MainWindow(QMainWindow):
         log_controls.addWidget(self.replay_stats_button)
         self.inspect_button = self._button("抓包体检", self._choose_inspect, "inspectButton")
         log_controls.addWidget(self.inspect_button)
+        self.protocol_doc_button = self._button("协议速查", self._show_protocol_doc, "protocolDocButton")
+        log_controls.addWidget(self.protocol_doc_button)
         self.export_csv_button = self._button("导出分析 CSV", self._choose_export_csv, "exportCsvButton")
         log_controls.addWidget(self.export_csv_button)
         self.export_filtered_csv_button = self._button(
@@ -1105,6 +1107,16 @@ class MainWindow(QMainWindow):
         self.golden_capture_button.setEnabled(True)
         self.golden_capture_button.setText("生成金标")
         self._show_notice(notice)
+
+    def _show_protocol_doc(self):
+        from .protocol_docgen import render_protocol_markdown
+
+        try:
+            report = render_protocol_markdown()
+        except ValueError as exc:
+            self._show_notice(f"生成协议文档失败：{exc}")
+            return
+        self._show_report_dialog("协议速查", report)
 
     def _show_report_dialog(self, title, report):
         dialog = QDialog(self)

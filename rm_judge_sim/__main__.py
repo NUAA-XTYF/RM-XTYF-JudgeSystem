@@ -140,14 +140,15 @@ def main(argv=None):
     parser.add_argument("--export-csv", type=Path, metavar="CAPTURE_PATH",
                         help="逐帧导出 .bin 或 .jsonl 抓包（默认输出同名 .csv 文件）")
     parser.add_argument("--generate-golden", type=Path, metavar="SCENARIO_PATH", help="从场景生成基准抓包")
-    parser.add_argument("--dump-protocol-md", action="store_true", help="导出协议文档，不启动界面")
+    parser.add_argument("--protocol-doc", "--dump-protocol-md", action="store_true",
+                        help="导出协议文档，不启动界面")
     parser.add_argument("--out-dir", type=Path, default=Path("golden"), metavar="DIR",
                         help="基准抓包输出目录（默认 golden）")
     parser.add_argument("--duration-ms", type=int, metavar="INT", help="基准抓包时长（毫秒）")
     parser.add_argument("--baud-rate", type=int, default=115200, metavar="INT", help="带宽统计波特率（默认 115200）")
     parser.add_argument("--csv-out", type=Path, metavar="PATH", help="指定回放统计或逐帧导出的 CSV 路径")
     parser.add_argument("--md-out", type=Path, metavar="PATH",
-                        help="保存抓包审计、场景检查、抓包对比、回放统计或基准抓包生成的 Markdown 报告")
+                        help="保存协议文档或抓包审计、场景检查、抓包对比、回放统计、基准抓包生成的 Markdown 报告")
     parser.add_argument("--json", action="store_true", help="输出 JSON 而非 Markdown 摘要")
     parser.add_argument("--report", help="保存结果文件（协议文档默认 Markdown，其他结果为 JSON）")
     arguments = parser.parse_args(sys.argv[1:] if argv is None else argv)
@@ -166,13 +167,16 @@ def main(argv=None):
             else:
                 print(text)
 
-    if arguments.dump_protocol_md:
+    if arguments.protocol_doc:
         from .protocol_docgen import build_protocol_schema, render_protocol_markdown
         try:
             if arguments.json:
-                _report(build_protocol_schema(), arguments.report)
+                output_report(build_protocol_schema(), render_protocol_markdown, arguments.md_out)
             else:
-                _write_output(render_protocol_markdown(), arguments.report)
+                markdown = render_protocol_markdown()
+                if arguments.md_out is not None:
+                    _write_output(markdown, arguments.md_out, print_output=False)
+                _write_output(markdown, arguments.report)
         except (OSError, ValueError) as exc:
             if arguments.json:
                 _report({"ok": False, "error": str(exc)})
