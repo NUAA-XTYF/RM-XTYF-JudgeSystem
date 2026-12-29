@@ -201,6 +201,7 @@ class MainWindow(QMainWindow):
         self._current_cmd = None
         self._serial_connected = False
         self._scenario_loaded = False
+        self._last_scenario_path = None
         self._scenario_running = False
         self._scenario_paused = False
         self._log_records = deque(maxlen=1000)
@@ -209,6 +210,9 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(1000, 720)
         self._build_ui()
         QShortcut(QKeySequence("Ctrl+O"), self).activated.connect(self._choose_scenario)
+        reload_shortcut = QShortcut(QKeySequence("Ctrl+R"), self)
+        reload_shortcut.setAutoRepeat(False)
+        reload_shortcut.activated.connect(self.reload_scenario_button.click)
         QShortcut(QKeySequence("Ctrl+E"), self).activated.connect(self._choose_export)
         self._space_shortcut = QShortcut(QKeySequence("Space"), self)
         self._space_shortcut.setAutoRepeat(False)
@@ -380,6 +384,10 @@ class MainWindow(QMainWindow):
         scenario_box = QGroupBox("场景脚本")
         scenario_layout = QHBoxLayout(scenario_box)
         scenario_layout.addWidget(self._button("载入 JSON", self._choose_scenario, "loadScenarioButton"))
+        self.reload_scenario_button = self._button("重载场景", self._reload_scenario, "reloadScenarioButton")
+        self.reload_scenario_button.setToolTip("重载上次载入的场景 (Ctrl+R)")
+        self.reload_scenario_button.setEnabled(False)
+        scenario_layout.addWidget(self.reload_scenario_button)
         scenario_layout.addWidget(self._button("保存当前状态", lambda: self._choose_save_scenario(True), "saveStateButton"))
         self.save_timeline_button = self._button("另存时间线", lambda: self._choose_save_scenario(False), "saveTimelineButton")
         self.save_timeline_button.setEnabled(False)
@@ -693,6 +701,15 @@ class MainWindow(QMainWindow):
         if path:
             self.load_scenario(path)
 
+    def _reload_scenario(self):
+        path = self._last_scenario_path
+        if path is None:
+            return
+        if not Path(path).is_file():
+            self._show_notice(f"重载失败，找不到场景文件：{Path(path).name}")
+            return
+        self.load_scenario(path)
+
     def load_scenario(self, path):
         """Programmatic entry point also used by the hardware-free GUI smoke test."""
         self._pending_values.clear()
@@ -700,6 +717,8 @@ class MainWindow(QMainWindow):
 
     def _on_scenario_loaded(self, path):
         self._scenario_loaded = True
+        self._last_scenario_path = path
+        self.reload_scenario_button.setEnabled(True)
         self._update_space_shortcut()
         self.scenario_label.setText(Path(path).name)
         self.scenario_label.setToolTip(path)
