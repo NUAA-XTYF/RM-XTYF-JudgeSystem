@@ -147,7 +147,7 @@ def main(argv=None):
     parser.add_argument("--baud-rate", type=int, default=115200, metavar="INT", help="带宽统计波特率（默认 115200）")
     parser.add_argument("--csv-out", type=Path, metavar="PATH", help="指定回放统计或逐帧导出的 CSV 路径")
     parser.add_argument("--md-out", type=Path, metavar="PATH",
-                        help="保存抓包审计、场景检查、抓包对比或回放统计的 Markdown 报告")
+                        help="保存抓包审计、场景检查、抓包对比、回放统计或基准抓包生成的 Markdown 报告")
     parser.add_argument("--json", action="store_true", help="输出 JSON 而非 Markdown 摘要")
     parser.add_argument("--report", help="保存结果文件（协议文档默认 Markdown，其他结果为 JSON）")
     arguments = parser.parse_args(sys.argv[1:] if argv is None else argv)
@@ -223,7 +223,6 @@ def main(argv=None):
                 report = export_capture_csv(arguments.export_csv, output)
                 formatter = _format_csv_export
             else:
-                md_out = None
                 from .golden_gen import format_golden_report, generate_golden_capture
                 report = generate_golden_capture(arguments.generate_golden, arguments.out_dir,
                                                  duration_ms=arguments.duration_ms)
