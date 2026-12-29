@@ -49,6 +49,7 @@ R/B前哨是开局位置，不随阵营切换。当前HP仅与己方1/3/4/7对�
 | `Ctrl+O` | 打开“载入 JSON”对话框，选择场景文件 |
 | `Ctrl+R` | 重载场景，重新读取当前场景文件 |
 | `Ctrl+E` | 打开“导出记录 / 字节流”对话框，导出 JSONL 或 BIN |
+| `Ctrl+K` | 清空日志 |
 | `Ctrl+L` | 聚焦抓包筛选框并全选其中的文本 |
 | `Ctrl+Shift+C` | 同“复制筛选”，将筛选后可见数据包的 HEX 复制到剪贴板，每帧一行 |
 | `Space` | 控制场景播放，开始、暂停或继续 |
@@ -56,13 +57,15 @@ R/B前哨是开局位置，不随阵营切换。当前HP仅与己方1/3/4/7对�
 | `F1` | 打开“快捷键说明”对话框 |
 
 - 在“场景脚本”下拉框中选择预设，点击“载入预设”即可载入。预设来自工作目录（打包版为可执行文件所在目录）下的 `scenarios/*.json`。
-- 运行前可用场景预检（`scenario_lint`）检查场景文件。修改文件后，点击“重载场景”读取最新内容。
+- 运行前点击“校验场景”检查场景文件。修改文件后，点击“重载场景”读取最新内容。
+- 点击“协议速查”查看协议说明，点击“导出协议文档”保存到文件。
+- 勾选“自动滚动”可跟随最新记录，查看历史记录时可取消勾选。
 - 实时数据包区显示当前包速率（`pkt/s`），双击数据包行可查看该帧详情。
 - 用过滤栏筛选报文，点击“导出筛选 CSV”保存当前表格中可见的帧（最多 1000 帧）。文件包含时间、命令、序号、字节数和完整帧 HEX，采用带 BOM 的 UTF-8 编码，方便用 Excel 打开。
 - 点击“抓包体检”检查抓包文件，点击“保存报告 (.md)”将分析结果保存为 Markdown 文件。
-- 点击“回放统计”查看命令频率、抖动和带宽，点击“导出分析 CSV”保存逐帧数据和完整帧的 HEX。
+- 点击“回放统计”查看命令频率、抖动和带宽，点击“保存统计 CSV”导出统计结果。要保存逐帧数据和完整帧的 HEX，点击“导出分析 CSV”。
 - 点击“生成金标”选择场景，程序会在后台异步生成 5000 ms 的基准抓包（BIN、JSONL）及清单。
-- 点击“对比抓包”比较两份抓包的审计结果，点击“导出协议文档”保存协议说明。
+- 点击“对比抓包”比较两份抓包的审计结果。
 
 ## 命令行辅助工具
 
@@ -71,13 +74,13 @@ R/B前哨是开局位置，不随阵营切换。当前HP仅与己方1/3/4/7对�
 | 参数 | 用途 |
 | --- | --- |
 | `--inspect INSPECT` | 审计抓包文件 |
-| `--lint-scenario PATH` | 检查场景 JSON |
+| `--lint-scenario PATH [--strict]` | 检查场景 JSON。默认仅有警告时退出码为 `0`，加 `--strict` 后有警告也会在输出报告后以 `1` 退出 |
 | `--diff-captures PATH_A PATH_B` | 对比两份抓包的审计结果 |
 | `--replay-stats PATH` | 统计命令频率、抖动和带宽 |
 | `--export-csv CAPTURE_PATH` | 逐帧导出抓包，默认在原文件旁生成同名 `.csv` |
 | `--generate-golden SCENARIO_PATH` | 从场景生成基准抓包，默认输出到 `golden` 目录 |
-| `--dump-protocol-md` | 导出 Markdown 协议文档，加 `--json` 可导出 JSON 协议结构 |
-| `--md-out PATH` | 保存抓包审计、场景检查、抓包对比、回放统计或基准抓包生成的 Markdown 报告 |
+| `--protocol-doc`（别名 `--dump-protocol-md`） | 导出 Markdown 协议文档，加 `--json` 可导出 JSON 协议结构 |
+| `--md-out PATH` | 保存 Markdown 协议文档或抓包审计、场景检查、抓包对比、回放统计、基准抓包生成的 Markdown 报告 |
 | `--csv-out PATH` | 指定回放统计或逐帧导出的 CSV 路径 |
 | `--json` | 在终端以 JSON 格式输出摘要 |
 | `--report REPORT` | 保存结果文件，协议文档默认为 Markdown，其他结果为 JSON |
@@ -85,8 +88,8 @@ R/B前哨是开局位置，不随阵营切换。当前HP仅与己方1/3/4/7对�
 ```powershell
 # 审计抓包并保存 Markdown 报告
 python -m rm_judge_sim --inspect capture.bin --md-out audit.md
-# 检查场景
-python -m rm_judge_sim --lint-scenario scenarios/navigation_supply.json
+# 严格校验场景，输出 JSON 并保存 Markdown 报告
+python -m rm_judge_sim --lint-scenario scenarios/navigation_supply.json --strict --json --md-out lint.md
 # 对比两份抓包的审计结果
 python -m rm_judge_sim --diff-captures before.bin after.bin
 # 统计命令频率、抖动和带宽，并保存统计表
@@ -94,7 +97,7 @@ python -m rm_judge_sim --replay-stats capture.jsonl --baud-rate 115200 --csv-out
 # 生成 5 秒的基准抓包
 python -m rm_judge_sim --generate-golden scenarios/navigation_supply.json --out-dir golden --duration-ms 5000
 # 导出 Markdown 协议文档
-python -m rm_judge_sim --dump-protocol-md --report protocol.md
+python -m rm_judge_sim --protocol-doc --md-out protocol.md
 # 逐帧导出分析 CSV，每行包含完整帧的 HEX
 python -m rm_judge_sim --export-csv capture.bin --csv-out frames.csv
 ```

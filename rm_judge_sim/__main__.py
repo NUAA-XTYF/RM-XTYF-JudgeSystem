@@ -134,6 +134,7 @@ def main(argv=None):
     parser.add_argument("--scenario", help="GUI 验收使用的场景 JSON")
     parser.add_argument("--inspect", help="审计 .bin 或 .jsonl 协议抓包文件，不启动界面")
     parser.add_argument("--lint-scenario", type=Path, metavar="PATH", help="检查场景 JSON，不启动界面")
+    parser.add_argument("--strict", action="store_true", help="使用 --lint-scenario 时，有警告也返回退出码 1")
     parser.add_argument("--diff-captures", type=Path, nargs=2, metavar=("PATH_A", "PATH_B"),
                         help="对比两个抓包文件的审计结果")
     parser.add_argument("--replay-stats", type=Path, metavar="PATH", help="统计抓包的命令频率、抖动和带宽")
@@ -240,6 +241,8 @@ def main(argv=None):
                 _report({"ok": False, "error": str(exc)})
             else:
                 print(str(exc), file=sys.stderr)
+            return 1
+        if arguments.lint_scenario is not None and arguments.strict and report.get("warnings"):
             return 1
         return int(not report.get("ok", True))
     if arguments.self_check or arguments.smoke_test:
