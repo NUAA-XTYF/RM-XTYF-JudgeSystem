@@ -42,6 +42,29 @@ R/B前哨是开局位置，不随阵营切换。当前HP仅与己方1/3/4/7对�
 
 年份和版本均必填，旧2026场景明确拒绝，不自动迁移。旧RFID bit19在2027已不是补给区，不能只改版本字符串。
 
+## 命令行辅助工具
+
+在项目根目录运行以下命令。抓包文件支持 `.jsonl` 和 `.bin`，请将示例文件名换成实际路径。
+
+```powershell
+# 检查场景
+python -m rm_judge_sim --lint-scenario scenarios/navigation_supply.json
+# 对比两份抓包的审计结果
+python -m rm_judge_sim --diff-captures before.bin after.bin
+# 统计命令频率、抖动和带宽，并保存统计表
+python -m rm_judge_sim --replay-stats capture.jsonl --baud-rate 115200 --csv-out stats.csv
+# 生成 5 秒的基准抓包
+python -m rm_judge_sim --generate-golden scenarios/navigation_supply.json --out-dir golden --duration-ms 5000
+# 导出 Markdown 协议文档
+python -m rm_judge_sim --dump-protocol-md --report protocol.md
+# 逐帧导出分析 CSV，每行包含完整帧的 HEX
+python -m rm_judge_sim --export-csv capture.bin --csv-out frames.csv
+```
+
+`--replay-stats` 默认按 115200 波特率计算带宽，省略 `--csv-out` 时只输出摘要。`--export-csv` 默认在抓包文件旁生成同名 `.csv`，也可在界面中点击“回放统计”旁的“导出分析 CSV”。
+
+加 `--json` 可在终端输出 JSON，使用 `--report 路径` 可保存报告。协议文档默认保存为 Markdown，加 `--json` 可导出 JSON 协议结构，其余工具均保存 JSON 报告。
+
 ## 开发与打包
 
 Python 3.11+，Windows x64；依赖版本保持PySide6 6.11.2、pySerial3.5、PyInstaller6.22.3。

@@ -186,6 +186,7 @@ class MainWindow(QMainWindow):
     """A schema-driven editor: protocol field names only live in protocol.py."""
 
     replay_stats_ready = Signal(str, str)
+    csv_export_finished = Signal(str)
 
     def __init__(self, *, specs=None, worker=None):
         super().__init__()
@@ -207,6 +208,7 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._apply_style()
         self.replay_stats_ready.connect(self._show_replay_stats)
+        self.csv_export_finished.connect(self._finish_csv_export)
         self.worker.packet.connect(self._append_packet)
         self.worker.snapshot_changed.connect(self._apply_snapshot)
         self.worker.status_changed.connect(self._apply_status)
@@ -404,6 +406,8 @@ class MainWindow(QMainWindow):
         log_controls.addWidget(self.log_label, 1)
         self.replay_stats_button = self._button("回放统计", self._choose_replay_stats, "replayStatsButton")
         log_controls.addWidget(self.replay_stats_button)
+        self.export_csv_button = self._button("导出分析 CSV", self._choose_export_csv, "exportCsvButton")
+        log_controls.addWidget(self.export_csv_button)
         log_controls.addWidget(self._button("导出记录 / 字节流", self._choose_export, "exportButton"))
         log_controls.addWidget(self._button("清空", self._clear_log, "clearLogButton"))
         log_layout.addLayout(log_controls)
@@ -785,6 +789,36 @@ class MainWindow(QMainWindow):
         viewer.setPlainText(report)
         layout.addWidget(viewer)
         dialog.show()
+
+    def _choose_export_csv(self):
+        path, _ = QFileDialog.getOpenFileName(self, "选择抓包文件", "", "抓包文件 (*.jsonl *.bin)")
+        if not path:
+            return
+        capture = Path(path)
+        output, _ = QFileDialog.getSaveFileName(
+            self, "导出分析 CSV", str(capture.with_suffix(".csv")), "CSV (*.csv)"
+        )
+        if not output:
+            return
+
+        def export():
+            try:
+                from .pcap_export import export_capture_csv
+
+                result = export_capture_csv(capture, Path(output))
+                notice = f"分析 CSV 已导出，共 {result['exported_frames']} 行"
+            except Exception as exc:
+                notice = f"分析 CSV 导出失败：{exc}"
+            self.csv_export_finished.emit(notice)
+
+        self.export_csv_button.setEnabled(False)
+        self.export_csv_button.setText("导出中…")
+        QThreadPool.globalInstance().start(export)
+
+    def _finish_csv_export(self, notice):
+        self.export_csv_button.setEnabled(True)
+        self.export_csv_button.setText("导出分析 CSV")
+        self._show_notice(notice)
 
     def _export_protocol_doc(self):
         path, _ = QFileDialog.getSaveFileName(self, "导出协议文档", "protocol.md", "Markdown (*.md)")
