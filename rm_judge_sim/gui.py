@@ -216,6 +216,7 @@ class MainWindow(QMainWindow):
         reload_shortcut.setAutoRepeat(False)
         reload_shortcut.activated.connect(self.reload_scenario_button.click)
         QShortcut(QKeySequence("Ctrl+E"), self).activated.connect(self._choose_export)
+        QShortcut(QKeySequence("Ctrl+L"), self).activated.connect(self._focus_packet_filter)
         QShortcut(QKeySequence("Ctrl+Shift+C"), self).activated.connect(self._copy_filtered_packets)
         QShortcut(QKeySequence("F1"), self).activated.connect(self._show_shortcuts)
         self._space_shortcut = QShortcut(QKeySequence("Space"), self)
@@ -927,12 +928,17 @@ class MainWindow(QMainWindow):
                 lines.extend(["", "解码字段 · JSON", decoded])
         self._show_report_dialog(f"数据包详情 · {command} · #{sequence}", "\n".join(lines))
 
+    def _focus_packet_filter(self):
+        self.packet_filter.setFocus()
+        self.packet_filter.selectAll()
+
     def _show_shortcuts(self):
         self._show_report_dialog(
             "快捷键说明",
             "Ctrl+O　载入 JSON 场景文件\n"
             "Ctrl+R　重新读取当前场景文件\n"
             "Ctrl+E　导出 JSONL 记录或 BIN 字节流\n"
+            "Ctrl+L　聚焦抓包筛选框并全选其中的文本\n"
             "Ctrl+Shift+C　复制筛选后可见数据包的 HEX 到剪贴板\n"
             "Space　开始、暂停或继续播放场景\n"
             "Esc　清空抓包筛选框中的内容（筛选框获得焦点时）\n"
