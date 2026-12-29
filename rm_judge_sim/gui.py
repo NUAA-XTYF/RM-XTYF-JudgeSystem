@@ -11,8 +11,8 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, Qt, QThread, QThreadPool, Signal
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtCore import QSignalBlocker, Qt, QThread, QThreadPool, QUrl, Signal
+from PySide6.QtGui import QDesktopServices, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout,
     QFrame, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
@@ -404,6 +404,7 @@ class MainWindow(QMainWindow):
         load_preset.setEnabled(self.scenario_preset_combo.count() > 0)
         scenario_layout.addWidget(load_preset)
         scenario_layout.addWidget(self._button("校验场景", self._lint_scenario, "lintScenarioButton"))
+        scenario_layout.addWidget(self._button("打开目录", self._open_work_dir, "openWorkDirButton"))
         scenario_layout.addWidget(self._button("保存当前状态", lambda: self._choose_save_scenario(True), "saveStateButton"))
         self.save_timeline_button = self._button("另存时间线", lambda: self._choose_save_scenario(False), "saveTimelineButton")
         self.save_timeline_button.setEnabled(False)
@@ -744,6 +745,14 @@ class MainWindow(QMainWindow):
     def _scenario_directory():
         base = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path.cwd()
         return base / "scenarios"
+
+    def _open_work_dir(self):
+        scenario = self._last_scenario_path
+        path = Path(scenario).absolute().parent if scenario else Path.cwd()
+        if not path.is_dir():
+            self._show_notice(f"找不到目录：{path}")
+        elif not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+            self._show_notice(f"无法打开目录：{path}")
 
     def _make_scenario_preset_combo(self):
         from PySide6.QtWidgets import QComboBox
