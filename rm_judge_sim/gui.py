@@ -187,6 +187,7 @@ class MainWindow(QMainWindow):
     """A schema-driven editor: protocol field names only live in protocol.py."""
 
     replay_stats_ready = Signal(str, str)
+    inspect_ready = Signal(str, str)
     capture_diff_ready = Signal(str, str)
     golden_capture_finished = Signal(str)
     csv_export_finished = Signal(str)
@@ -222,6 +223,7 @@ class MainWindow(QMainWindow):
         self._update_space_shortcut()
         self._apply_style()
         self.replay_stats_ready.connect(self._show_replay_stats)
+        self.inspect_ready.connect(self._show_inspect)
         self.capture_diff_ready.connect(self._show_capture_diff)
         self.golden_capture_finished.connect(self._finish_golden_capture)
         self.csv_export_finished.connect(self._finish_csv_export)
@@ -426,6 +428,7 @@ class MainWindow(QMainWindow):
         self.packet_table.verticalHeader().hide()
         self.packet_table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.packet_table.setSelectionBehavior(QTableWidget.SelectRows)
+        self.packet_table.cellDoubleClicked.connect(self._show_packet_detail)
         self.packet_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Stretch)
         for column, width in enumerate((100, 95, 60, 55)):
             self.packet_table.setColumnWidth(column, width)
@@ -435,6 +438,8 @@ class MainWindow(QMainWindow):
         log_controls.addWidget(self.log_label, 1)
         self.replay_stats_button = self._button("回放统计", self._choose_replay_stats, "replayStatsButton")
         log_controls.addWidget(self.replay_stats_button)
+        self.inspect_button = self._button("抓包体检", self._choose_inspect, "inspectButton")
+        log_controls.addWidget(self.inspect_button)
         self.export_csv_button = self._button("导出分析 CSV", self._choose_export_csv, "exportCsvButton")
         log_controls.addWidget(self.export_csv_button)
         self.capture_diff_button = self._button("对比抓包", self._choose_capture_diff, "captureDiffButton")
@@ -800,13 +805,40 @@ class MainWindow(QMainWindow):
             hidden = query != str(record.cmd_id) and query not in text.casefold()
         self.packet_table.setRowHidden(row, hidden)
 
+    def _packet_records(self, row_count):
+        # The log is a deque, so take a snapshot before slicing its tail.
+        return list(self._log_records)[-row_count:] if row_count else []
+
     def _filter_packets(self, text):
         query = text.strip().casefold()
         row_count = self.packet_table.rowCount()
-        records = self._log_records[-row_count:] if row_count else []
-        for row, record in enumerate(records):
+        records = self._packet_records(row_count)
+        for row, record in enumerate(records, start=row_count - len(records)):
             self._filter_packet_row(row, record, query)
         self._update_log_label()
+
+    def _show_packet_detail(self, row, _column):
+        row_count = self.packet_table.rowCount()
+        if not 0 <= row < row_count:
+            return
+
+        cells = [self.packet_table.item(row, column) for column in range(5)]
+        timestamp, command, sequence, length, frame = [item.text() if item else "" for item in cells]
+        lines = [
+            f"时间：{timestamp}", f"命令：{command}", f"序号：{sequence}", f"字节：{length}",
+            "", "完整帧 · HEX", frame,
+        ]
+        records = self._packet_records(row_count)
+        index = row - (row_count - len(records))
+        if index >= 0:
+            record = records[index]
+            fields = getattr(record, "values", None)
+            if fields is None:
+                fields = getattr(record, "fields", None)
+            if fields is not None and record.frame.hex(" ").upper() == frame:
+                decoded = json.dumps(fields, ensure_ascii=False, indent=2, default=str)
+                lines.extend(["", "解码字段 · JSON", decoded])
+        self._show_report_dialog(f"数据包详情 · {command} · #{sequence}", "\n".join(lines))
 
     def _update_log_label(self):
         shown_total = self.packet_table.rowCount()
@@ -865,6 +897,34 @@ class MainWindow(QMainWindow):
             self._show_notice(f"回放统计失败：{report}")
             return
         self._show_report_dialog(f"回放统计 · {filename}", report)
+
+    def _choose_inspect(self):
+        path, _ = QFileDialog.getOpenFileName(self, "抓包体检", "", "抓包文件 (*.jsonl *.bin)")
+        if not path:
+            return
+
+        def inspect():
+            try:
+                from .inspector import audit_capture, format_report
+
+                report = audit_capture(Path(path))
+                formatted = format_report(report)
+            except Exception as exc:
+                self.inspect_ready.emit("", str(exc))
+            else:
+                self.inspect_ready.emit(Path(path).name, formatted)
+
+        self.inspect_button.setEnabled(False)
+        self.inspect_button.setText("体检中…")
+        QThreadPool.globalInstance().start(inspect)
+
+    def _show_inspect(self, filename, report):
+        self.inspect_button.setEnabled(True)
+        self.inspect_button.setText("抓包体检")
+        if not filename:
+            self._show_notice(f"抓包体检失败：{report}")
+            return
+        self._show_report_dialog(f"抓包体检 · {filename}", report)
 
     def _choose_capture_diff(self):
         captures = []
