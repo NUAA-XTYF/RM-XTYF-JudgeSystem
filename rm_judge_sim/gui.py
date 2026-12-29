@@ -11,11 +11,11 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, Qt, QThread, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, QThread, QThreadPool, Signal
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
+    QApplication, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout,
     QFrame, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
-    QLineEdit, QMainWindow, QPushButton, QScrollArea,
+    QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
     QSpinBox, QSplitter, QTableWidget, QTableWidgetItem, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget,
 )
@@ -185,6 +185,8 @@ class SimulatorWorker(QThread):
 class MainWindow(QMainWindow):
     """A schema-driven editor: protocol field names only live in protocol.py."""
 
+    replay_stats_ready = Signal(str, str)
+
     def __init__(self, *, specs=None, worker=None):
         super().__init__()
         self.specs = MESSAGE_SPECS if specs is None else specs
@@ -204,6 +206,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(1000, 720)
         self._build_ui()
         self._apply_style()
+        self.replay_stats_ready.connect(self._show_replay_stats)
         self.worker.packet.connect(self._append_packet)
         self.worker.snapshot_changed.connect(self._apply_snapshot)
         self.worker.status_changed.connect(self._apply_status)
@@ -237,6 +240,7 @@ class MainWindow(QMainWindow):
         titles.addWidget(subtitle)
         title_row.addLayout(titles)
         title_row.addStretch()
+        title_row.addWidget(self._button("导出协议文档", self._export_protocol_doc, "exportProtocolDocButton"))
         self.mode_label = QLabel("预览模式 · 不写串口")
         self.mode_label.setObjectName("modeBadge")
         title_row.addWidget(self.mode_label)
@@ -398,6 +402,8 @@ class MainWindow(QMainWindow):
         log_controls = QHBoxLayout()
         self.log_label = QLabel("0 帧 · 界面保留最近 1000 帧，导出最多 5000 帧")
         log_controls.addWidget(self.log_label, 1)
+        self.replay_stats_button = self._button("回放统计", self._choose_replay_stats, "replayStatsButton")
+        log_controls.addWidget(self.replay_stats_button)
         log_controls.addWidget(self._button("导出记录 / 字节流", self._choose_export, "exportButton"))
         log_controls.addWidget(self._button("清空", self._clear_log, "clearLogButton"))
         log_layout.addLayout(log_controls)
@@ -436,7 +442,7 @@ class MainWindow(QMainWindow):
             QTreeWidget::item { padding: 7px 2px; }
             QTreeWidget::item:selected { background: #e8f0fe; color: #1547a8; }
             QHeaderView::section { background: #f4f7fb; border: none; padding: 7px; color: #63758b; }
-            QTableWidget { font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 12px; }
+            QTableWidget, QPlainTextEdit { font-family: 'Cascadia Mono', 'Consolas', monospace; font-size: 12px; }
             QSplitter::handle { background: transparent; width: 12px; }
             QScrollArea { background: white; }
         """)
@@ -676,6 +682,29 @@ class MainWindow(QMainWindow):
         self.scenario_label.setToolTip(path)
         self.save_timeline_button.setEnabled(True)
         self._show_notice("场景已载入，初始值已应用；点击“开始场景”推进事件。")
+        try:
+            from .scenario_lint import lint_scenario
+
+            report = lint_scenario(Path(path))
+        except Exception as exc:
+            self._show_notice(f"场景已载入，预检未完成：{exc}")
+            return
+        findings = report["findings"]
+        if findings:
+            summary = f"场景已载入，预检发现 {report['error_count']} 个错误、{report['warning_count']} 个警告。"
+            self._show_notice(summary)
+            lines = [f"[{item['severity']}] {item['code']}：{item['message']}" for item in findings[:10]]
+            if len(findings) > 10:
+                lines.append(f"另有 {len(findings) - 10} 项未显示。")
+            warning = QMessageBox(self)
+            warning.setAttribute(Qt.WA_DeleteOnClose)
+            warning.setWindowTitle(f"场景预检 · {Path(path).name}")
+            warning.setIcon(QMessageBox.Warning)
+            warning.setTextFormat(Qt.PlainText)
+            warning.setText(summary)
+            warning.setInformativeText("\n".join(lines))
+            warning.setModal(False)
+            warning.show()
 
     def _start_scenario(self):
         self._pending_values.clear()
@@ -719,6 +748,56 @@ class MainWindow(QMainWindow):
                                             "发送记录 (*.jsonl);;原始字节流 (*.bin)")
         if path:
             self.worker.submit("export_records", path)
+
+    def _choose_replay_stats(self):
+        path, _ = QFileDialog.getOpenFileName(self, "回放统计", "", "回放文件 (*.jsonl *.bin)")
+        if not path:
+            return
+
+        def analyze():
+            try:
+                from .replay_stats import analyze_replay_stats, format_replay_stats_markdown
+
+                report = format_replay_stats_markdown(analyze_replay_stats(Path(path)))
+            except Exception as exc:
+                self.replay_stats_ready.emit("", str(exc))
+            else:
+                self.replay_stats_ready.emit(Path(path).name, report)
+
+        self.replay_stats_button.setEnabled(False)
+        self.replay_stats_button.setText("统计中…")
+        QThreadPool.globalInstance().start(analyze)
+
+    def _show_replay_stats(self, filename, report):
+        self.replay_stats_button.setEnabled(True)
+        self.replay_stats_button.setText("回放统计")
+        if not filename:
+            self._show_notice(f"回放统计失败：{report}")
+            return
+        dialog = QDialog(self)
+        dialog.setAttribute(Qt.WA_DeleteOnClose)
+        dialog.setWindowTitle(f"回放统计 · {filename}")
+        dialog.resize(900, 480)
+        layout = QVBoxLayout(dialog)
+        viewer = QPlainTextEdit()
+        viewer.setReadOnly(True)
+        viewer.setLineWrapMode(QPlainTextEdit.NoWrap)
+        viewer.setPlainText(report)
+        layout.addWidget(viewer)
+        dialog.show()
+
+    def _export_protocol_doc(self):
+        path, _ = QFileDialog.getSaveFileName(self, "导出协议文档", "protocol.md", "Markdown (*.md)")
+        if not path:
+            return
+        try:
+            from .protocol_docgen import render_protocol_markdown
+
+            Path(path).write_text(render_protocol_markdown(), encoding="utf-8")
+        except Exception as exc:
+            self._show_notice(f"协议文档导出失败：{exc}")
+            return
+        self._show_notice(f"协议文档已导出：{path}")
 
     def _clear_log(self):
         self._log_records.clear()
