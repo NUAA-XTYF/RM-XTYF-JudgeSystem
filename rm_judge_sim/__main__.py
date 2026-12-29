@@ -22,6 +22,11 @@ def _report(data, path=None, *, print_json=True):
     _write_output(text + "\n", path, print_output=print_json)
 
 
+def _format_csv_export(report):
+    return (f"已导出 {report['exported_frames']} 帧至 {report['output']}，"
+            f"跳过 {report['skipped_invalid']} 个无效记录")
+
+
 def self_check():
     """Check every registered payload and both checksums without importing Qt."""
     from .protocol import MESSAGE_SPECS, PROTOCOL_YEAR, PROTOCOL_VERSION, decode_frame, encode_frame
@@ -132,13 +137,15 @@ def main(argv=None):
     parser.add_argument("--diff-captures", type=Path, nargs=2, metavar=("PATH_A", "PATH_B"),
                         help="对比两个抓包文件的审计结果")
     parser.add_argument("--replay-stats", type=Path, metavar="PATH", help="统计抓包的命令频率、抖动和带宽")
+    parser.add_argument("--export-csv", type=Path, metavar="CAPTURE_PATH",
+                        help="逐帧导出 .bin 或 .jsonl 抓包（默认输出同名 .csv 文件）")
     parser.add_argument("--generate-golden", type=Path, metavar="SCENARIO_PATH", help="从场景生成基准抓包")
     parser.add_argument("--dump-protocol-md", action="store_true", help="导出协议文档，不启动界面")
     parser.add_argument("--out-dir", type=Path, default=Path("golden"), metavar="DIR",
                         help="基准抓包输出目录（默认 golden）")
     parser.add_argument("--duration-ms", type=int, metavar="INT", help="基准抓包时长（毫秒）")
     parser.add_argument("--baud-rate", type=int, default=115200, metavar="INT", help="带宽统计波特率（默认 115200）")
-    parser.add_argument("--csv-out", type=Path, metavar="PATH", help="将各命令的回放统计保存为 CSV")
+    parser.add_argument("--csv-out", type=Path, metavar="PATH", help="指定回放统计或逐帧导出的 CSV 路径")
     parser.add_argument("--json", action="store_true", help="输出 JSON 而非 Markdown 摘要")
     parser.add_argument("--report", help="保存结果文件（协议文档默认 Markdown，其他结果为 JSON）")
     arguments = parser.parse_args(sys.argv[1:] if argv is None else argv)
@@ -174,7 +181,8 @@ def main(argv=None):
                   "length_mismatches", "unknown_cmd_ids")
         return int(any(report[key] for key in errors))
     if (arguments.lint_scenario is not None or arguments.diff_captures is not None
-            or arguments.replay_stats is not None or arguments.generate_golden is not None):
+            or arguments.replay_stats is not None or arguments.generate_golden is not None
+            or arguments.export_csv is not None):
         try:
             if arguments.lint_scenario is not None:
                 from .scenario_lint import format_lint_report, lint_scenario
@@ -193,6 +201,11 @@ def main(argv=None):
                 if arguments.csv_out is not None:
                     arguments.csv_out.parent.mkdir(parents=True, exist_ok=True)
                     arguments.csv_out.write_text(format_replay_stats_csv(report), encoding="utf-8")
+            elif arguments.export_csv is not None:
+                from .pcap_export import export_capture_csv
+                output = arguments.csv_out or arguments.export_csv.with_suffix(".csv")
+                report = export_capture_csv(arguments.export_csv, output)
+                formatter = _format_csv_export
             else:
                 from .golden_gen import format_golden_report, generate_golden_capture
                 report = generate_golden_capture(arguments.generate_golden, arguments.out_dir,
