@@ -188,6 +188,7 @@ class MainWindow(QMainWindow):
 
     replay_stats_ready = Signal(str, str)
     capture_diff_ready = Signal(str, str)
+    golden_capture_finished = Signal(str)
     csv_export_finished = Signal(str)
 
     def __init__(self, *, specs=None, worker=None):
@@ -222,6 +223,7 @@ class MainWindow(QMainWindow):
         self._apply_style()
         self.replay_stats_ready.connect(self._show_replay_stats)
         self.capture_diff_ready.connect(self._show_capture_diff)
+        self.golden_capture_finished.connect(self._finish_golden_capture)
         self.csv_export_finished.connect(self._finish_csv_export)
         self.worker.packet.connect(self._append_packet)
         self.worker.snapshot_changed.connect(self._apply_snapshot)
@@ -434,6 +436,8 @@ class MainWindow(QMainWindow):
         log_controls.addWidget(self.export_csv_button)
         self.capture_diff_button = self._button("对比抓包", self._choose_capture_diff, "captureDiffButton")
         log_controls.addWidget(self.capture_diff_button)
+        self.golden_capture_button = self._button("生成金标", self._choose_golden_capture, "goldenCaptureButton")
+        log_controls.addWidget(self.golden_capture_button)
         log_controls.addWidget(self._button("导出记录 / 字节流", self._choose_export, "exportButton"))
         log_controls.addWidget(self._button("清空", self._clear_log, "clearLogButton"))
         log_layout.addLayout(log_controls)
@@ -891,6 +895,34 @@ class MainWindow(QMainWindow):
             self._show_notice(f"对比抓包失败：{report}")
             return
         self._show_report_dialog(f"对比抓包 · {filenames}", report)
+
+    def _choose_golden_capture(self):
+        directory = str(Path(self._last_scenario_path).parent) if self._last_scenario_path else ""
+        path, _ = QFileDialog.getOpenFileName(self, "选择金标场景", directory, "场景脚本 (*.json)")
+        if not path:
+            return
+        output = QFileDialog.getExistingDirectory(self, "选择金标抓包输出目录", str(Path(path).parent))
+        if not output:
+            return
+
+        def generate():
+            try:
+                from .golden_gen import generate_golden_capture
+
+                manifest = generate_golden_capture(Path(path), Path(output), duration_ms=5000)
+                notice = f"金标抓包已生成，共 {manifest['frame_count']} 帧（BIN、JSONL 和清单）：{output}"
+            except Exception as exc:
+                notice = f"生成金标抓包失败：{exc}"
+            self.golden_capture_finished.emit(notice)
+
+        self.golden_capture_button.setEnabled(False)
+        self.golden_capture_button.setText("生成中…")
+        QThreadPool.globalInstance().start(generate)
+
+    def _finish_golden_capture(self, notice):
+        self.golden_capture_button.setEnabled(True)
+        self.golden_capture_button.setText("生成金标")
+        self._show_notice(notice)
 
     def _show_report_dialog(self, title, report):
         dialog = QDialog(self)
