@@ -226,6 +226,9 @@ class MainWindow(QMainWindow):
         copy_protocol_shortcut = QShortcut(QKeySequence("Ctrl+Shift+D"), self)
         copy_protocol_shortcut.setAutoRepeat(False)
         copy_protocol_shortcut.activated.connect(self._copy_protocol_doc)
+        copy_protocol_json_shortcut = QShortcut(QKeySequence("Ctrl+Shift+J"), self)
+        copy_protocol_json_shortcut.setAutoRepeat(False)
+        copy_protocol_json_shortcut.activated.connect(self._copy_protocol_json)
         lint_shortcut = QShortcut(QKeySequence("Ctrl+Shift+L"), self)
         lint_shortcut.setAutoRepeat(False)
         lint_shortcut.activated.connect(self._lint_scenario)
@@ -985,6 +988,7 @@ class MainWindow(QMainWindow):
             "Ctrl+K　清空抓包记录\n"
             "Ctrl+D　协议速查\n"
             "Ctrl+Shift+D　复制协议 Markdown 到剪贴板\n"
+            "Ctrl+Shift+J　复制协议 JSON 到剪贴板\n"
             "Ctrl+Shift+L　校验场景\n"
             "Ctrl+Shift+C　复制筛选后可见数据包的 HEX 到剪贴板\n"
             "Space　开始、暂停或继续播放场景\n"
@@ -1177,6 +1181,17 @@ class MainWindow(QMainWindow):
             return
         QApplication.clipboard().setText(report)
         self.statusBar().showMessage("已复制协议 Markdown", 2000)
+
+    def _copy_protocol_json(self):
+        from .protocol_docgen import build_protocol_schema
+
+        try:
+            report = json.dumps(build_protocol_schema(), ensure_ascii=False, indent=2)
+        except (TypeError, ValueError) as exc:
+            self._show_notice(f"生成协议 JSON 失败：{exc}")
+            return
+        QApplication.clipboard().setText(report)
+        self.statusBar().showMessage("已复制协议 JSON", 2000)
 
     def _show_report_dialog(self, title, report, csv_text=None):
         dialog = QDialog(self)

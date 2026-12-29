@@ -52,6 +52,7 @@ R/B前哨是开局位置，不随阵营切换。当前HP仅与己方1/3/4/7对�
 | `Ctrl+K` | 清空日志 |
 | `Ctrl+D` | 协议速查 |
 | `Ctrl+Shift+D` | 同“复制协议 (MD)”，将协议 Markdown 复制到剪贴板 |
+| `Ctrl+Shift+J` | 复制协议 JSON 到剪贴板 |
 | `Ctrl+Shift+L` | 校验场景 |
 | `Ctrl+L` | 聚焦抓包筛选框并全选其中的文本 |
 | `Ctrl+Shift+C` | 同“复制筛选”，将筛选后可见数据包的 HEX 复制到剪贴板，每帧一行 |
