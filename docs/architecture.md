@@ -36,3 +36,11 @@ PacketRecord保存成功发送时刻（相对启动的单调秒）、命令、�
 - `scenario_lint.py` 校验场景。CLI 使用 `--lint-scenario` 指定场景文件，加上 `--strict` 启用严格模式。GUI 通过「校验场景」（`Ctrl+Shift+L`）执行校验。
 - GUI 支持将回放统计导出为 CSV，并提供「打开目录」入口。
 - 在日志视图中可开启或关闭自动滚动，按 `Ctrl+K` 清空日志。
+
+## Window #5 的 CLI 报告与 GUI 快捷操作
+
+- `inspector.py`（`--inspect`）在 `time_span` 中记录首帧时间 `first_s`、末帧时间 `last_s` 和采集时长 `duration_s`（单位均为秒），并在 `Capture duration` 行显示时长。
+- `scenario_lint.py`（`--diff-captures`）用 `duration_delta_s` 表示两次采集的时长差（B − A，秒）。Markdown 差值表的表头为 `| metric | delta (B − A) |`，`Error delta` 汇总错误数变化。
+- `replay_stats.py`（`--replay-stats`）在 `**Top bandwidth commands**` 下列出带宽占用最高的三条命令，并将总线利用率分为 `normal`、`elevated`、`high` 三级。
+- `golden_gen.py`（`--generate-golden`）用 `_GoldenReport(dict)` 在内存中保留打印摘要所需的统计信息，序列化后的清单结构保持不变。CLI 输出 `Commands — ...` 命令摘要和平均速率 `avg_rate_bps`（`bytes/s`）。
+- `gui.py` 中的「复制协议 (MD)」按钮和 `Ctrl+Shift+D` 均调用 `_copy_protocol_doc`，将 Markdown 格式的协议文档复制到剪贴板。
