@@ -280,6 +280,7 @@ class MainWindow(QMainWindow):
         title_row.addStretch()
         title_row.addWidget(self._button("导出协议文档", self._export_protocol_doc, "exportProtocolDocButton"))
         title_row.addWidget(self._button("复制协议 (MD)", self._copy_protocol_doc, "copyProtocolDocButton"))
+        title_row.addWidget(self._button("复制协议 (JSON)", self._copy_protocol_json, "copyProtocolJsonButton"))
         self.mode_label = QLabel("预览模式 · 不写串口")
         self.mode_label.setObjectName("modeBadge")
         title_row.addWidget(self.mode_label)
