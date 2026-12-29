@@ -1237,6 +1237,13 @@ class MainWindow(QMainWindow):
         )
         buttons.addWidget(save_button)
         if csv_text is not None:
+            def copy_csv():
+                QApplication.clipboard().setText(csv_text)
+                self.statusBar().showMessage("已复制统计 CSV", 2000)
+
+            copy_csv_button = QPushButton("复制统计 CSV")
+            copy_csv_button.clicked.connect(copy_csv)
+            buttons.addWidget(copy_csv_button)
             csv_button = QPushButton("保存统计 CSV")
             csv_button.clicked.connect(lambda: save_report("统计 CSV", csv_text, ".csv", "CSV (*.csv)"))
             buttons.addWidget(csv_button)

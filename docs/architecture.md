@@ -44,3 +44,5 @@ PacketRecord保存成功发送时刻（相对启动的单调秒）、命令、�
 - `replay_stats.py`（`--replay-stats`）在 `**Top bandwidth commands**` 下列出带宽占用最高的三条命令，并将总线利用率分为 `normal`、`elevated`、`high` 三级。
 - `golden_gen.py`（`--generate-golden`）用 `_GoldenReport(dict)` 在内存中保留打印摘要所需的统计信息，序列化后的清单结构保持不变。CLI 输出 `Commands — ...` 命令摘要和平均速率 `avg_rate_bps`（`bytes/s`）。
 - `gui.py` 中的「复制协议 (MD)」按钮和 `Ctrl+Shift+D` 均调用 `_copy_protocol_doc`，将 Markdown 格式的协议文档复制到剪贴板。
+- `Ctrl+Shift+J` 执行「复制协议 JSON」，将 JSON 格式的协议文档复制到剪贴板。
+- 报告对话框提供「复制报告」按钮。有统计 CSV 时，还会在「保存统计 CSV」旁显示「复制统计 CSV」按钮。
