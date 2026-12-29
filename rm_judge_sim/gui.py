@@ -392,6 +392,11 @@ class MainWindow(QMainWindow):
         self.reload_scenario_button.setToolTip("重载上次载入的场景 (Ctrl+R)")
         self.reload_scenario_button.setEnabled(False)
         scenario_layout.addWidget(self.reload_scenario_button)
+        self.scenario_preset_combo = self._make_scenario_preset_combo()
+        scenario_layout.addWidget(self.scenario_preset_combo)
+        load_preset = self._button("载入预设", self._load_scenario_preset, "loadScenarioPresetButton")
+        load_preset.setEnabled(self.scenario_preset_combo.count() > 0)
+        scenario_layout.addWidget(load_preset)
         scenario_layout.addWidget(self._button("保存当前状态", lambda: self._choose_save_scenario(True), "saveStateButton"))
         self.save_timeline_button = self._button("另存时间线", lambda: self._choose_save_scenario(False), "saveTimelineButton")
         self.save_timeline_button.setEnabled(False)
@@ -417,7 +422,8 @@ class MainWindow(QMainWindow):
         self.packet_filter.setObjectName("packetFilter")
         self.packet_filter.setPlaceholderText("按 cmd_id / 名称 / 摘要筛选抓包…")
         self.packet_filter.setToolTip(
-            "支持十六进制 (0x0206)、十进制 cmd_id、消息名称或摘要关键词；过滤不影响导出的 5000 帧缓冲"
+            "支持十六进制 (0x0206)、十进制 cmd_id、消息名称或摘要关键词。"
+            "“导出筛选 CSV”仅保存显示的帧，筛选不影响“导出记录 / 字节流”。"
         )
         self.packet_filter.setClearButtonEnabled(True)
         self.packet_filter.textChanged.connect(self._filter_packets)
@@ -442,6 +448,10 @@ class MainWindow(QMainWindow):
         log_controls.addWidget(self.inspect_button)
         self.export_csv_button = self._button("导出分析 CSV", self._choose_export_csv, "exportCsvButton")
         log_controls.addWidget(self.export_csv_button)
+        self.export_filtered_csv_button = self._button(
+            "导出筛选 CSV", self._export_filtered_csv, "exportFilteredCsvButton"
+        )
+        log_controls.addWidget(self.export_filtered_csv_button)
         self.capture_diff_button = self._button("对比抓包", self._choose_capture_diff, "captureDiffButton")
         log_controls.addWidget(self.capture_diff_button)
         self.golden_capture_button = self._button("生成金标", self._choose_golden_capture, "goldenCaptureButton")
@@ -705,11 +715,40 @@ class MainWindow(QMainWindow):
         self.notice_label.setStyleSheet("color:#426284;")
         self.notice_label.setText(message)
 
-    def _choose_scenario(self):
+    @staticmethod
+    def _scenario_directory():
         base = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path.cwd()
-        directory = base / "scenarios"
+        return base / "scenarios"
+
+    def _make_scenario_preset_combo(self):
+        from PySide6.QtWidgets import QComboBox
+
+        combo = QComboBox()
+        combo.setObjectName("scenarioPresetCombo")
+        combo.setMaximumWidth(160)
+        combo.setPlaceholderText("暂无预设")
+        for path in sorted(self._scenario_directory().glob("*.json")):
+            if path.is_file():
+                combo.addItem(path.stem, str(path))
+        if combo.count():
+            combo.setCurrentIndex(0)
+        else:
+            combo.setEnabled(False)
+        return combo
+
+    def _load_scenario_preset(self):
+        path = self.scenario_preset_combo.currentData()
+        if not path:
+            return
+        if not Path(path).is_file():
+            self._show_notice(f"找不到预设场景：{Path(path).name}")
+            return
+        self.load_scenario(path)
+
+    def _choose_scenario(self):
+        directory = self._scenario_directory()
         path, _ = QFileDialog.getOpenFileName(self, "载入场景脚本",
-                                              str(directory if directory.is_dir() else base),
+                                              str(directory if directory.is_dir() else directory.parent),
                                               "场景脚本 (*.json)")
         if path:
             self.load_scenario(path)
@@ -817,13 +856,38 @@ class MainWindow(QMainWindow):
             self._filter_packet_row(row, record, query)
         self._update_log_label()
 
+    def _packet_row_values(self, row):
+        cells = [self.packet_table.item(row, column) for column in range(5)]
+        return [item.text() if item else "" for item in cells]
+
+    def _export_filtered_csv(self):
+        import csv
+
+        # Capture the visible rows before the save dialog lets incoming frames change the table.
+        table = self.packet_table
+        rows = [self._packet_row_values(row) for row in range(table.rowCount()) if not table.isRowHidden(row)]
+        if not rows:
+            self._show_notice("当前没有可导出的数据包")
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "导出筛选 CSV", "filtered.csv", "CSV (*.csv)")
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8-sig", newline="") as output:
+                writer = csv.writer(output)
+                writer.writerow(table.horizontalHeaderItem(i).text() for i in range(table.columnCount()))
+                writer.writerows(rows)
+        except (OSError, csv.Error) as exc:
+            self._show_notice(f"筛选 CSV 导出失败：{exc}")
+            return
+        self._show_notice(f"筛选 CSV 已导出，共 {len(rows)} 行")
+
     def _show_packet_detail(self, row, _column):
         row_count = self.packet_table.rowCount()
         if not 0 <= row < row_count:
             return
 
-        cells = [self.packet_table.item(row, column) for column in range(5)]
-        timestamp, command, sequence, length, frame = [item.text() if item else "" for item in cells]
+        timestamp, command, sequence, length, frame = self._packet_row_values(row)
         lines = [
             f"时间：{timestamp}", f"命令：{command}", f"序号：{sequence}", f"字节：{length}",
             "", "完整帧 · HEX", frame,
