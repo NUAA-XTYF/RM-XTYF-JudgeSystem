@@ -217,6 +217,9 @@ class MainWindow(QMainWindow):
         reload_shortcut.activated.connect(self.reload_scenario_button.click)
         QShortcut(QKeySequence("Ctrl+E"), self).activated.connect(self._choose_export)
         QShortcut(QKeySequence("Ctrl+L"), self).activated.connect(self._focus_packet_filter)
+        clear_shortcut = QShortcut(QKeySequence("Ctrl+K"), self)
+        clear_shortcut.setAutoRepeat(False)
+        clear_shortcut.activated.connect(self._clear_log)
         QShortcut(QKeySequence("Ctrl+Shift+C"), self).activated.connect(self._copy_filtered_packets)
         QShortcut(QKeySequence("F1"), self).activated.connect(self._show_shortcuts)
         self._space_shortcut = QShortcut(QKeySequence("Space"), self)
@@ -400,6 +403,7 @@ class MainWindow(QMainWindow):
         load_preset = self._button("载入预设", self._load_scenario_preset, "loadScenarioPresetButton")
         load_preset.setEnabled(self.scenario_preset_combo.count() > 0)
         scenario_layout.addWidget(load_preset)
+        scenario_layout.addWidget(self._button("校验场景", self._lint_scenario, "lintScenarioButton"))
         scenario_layout.addWidget(self._button("保存当前状态", lambda: self._choose_save_scenario(True), "saveStateButton"))
         self.save_timeline_button = self._button("另存时间线", lambda: self._choose_save_scenario(False), "saveTimelineButton")
         self.save_timeline_button.setEnabled(False)
@@ -766,6 +770,20 @@ class MainWindow(QMainWindow):
             return
         self.load_scenario(path)
 
+    def _lint_scenario(self):
+        path = self._last_scenario_path
+        if not path:
+            self._show_notice("请先载入场景。")
+            return
+        try:
+            from .scenario_lint import format_lint_report, lint_scenario
+
+            report = format_lint_report(lint_scenario(Path(path)))
+        except Exception as exc:
+            self._show_notice(f"场景校验失败：{exc}")
+            return
+        self._show_report_dialog(f"场景校验 · {Path(path).name}", report)
+
     def _choose_scenario(self):
         directory = self._scenario_directory()
         path, _ = QFileDialog.getOpenFileName(self, "载入场景脚本",
@@ -945,6 +963,7 @@ class MainWindow(QMainWindow):
             "Ctrl+R　重新读取当前场景文件\n"
             "Ctrl+E　导出 JSONL 记录或 BIN 字节流\n"
             "Ctrl+L　聚焦抓包筛选框并全选其中的文本\n"
+            "Ctrl+K　清空抓包记录\n"
             "Ctrl+Shift+C　复制筛选后可见数据包的 HEX 到剪贴板\n"
             "Space　开始、暂停或继续播放场景\n"
             "Esc　清空抓包筛选框中的内容（筛选框获得焦点时）\n"
