@@ -14,7 +14,7 @@ from pathlib import Path
 from PySide6.QtCore import QSignalBlocker, Qt, QThread, QThreadPool, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QApplication, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout,
+    QApplication, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout,
     QFrame, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
     QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
     QSpinBox, QSplitter, QTableWidget, QTableWidgetItem, QTextEdit, QTreeWidget,
@@ -186,7 +186,7 @@ class SimulatorWorker(QThread):
 class MainWindow(QMainWindow):
     """A schema-driven editor: protocol field names only live in protocol.py."""
 
-    replay_stats_ready = Signal(str, str)
+    replay_stats_ready = Signal(str, str, str)
     inspect_ready = Signal(str, str)
     capture_diff_ready = Signal(str, str)
     golden_capture_finished = Signal(str)
@@ -453,6 +453,10 @@ class MainWindow(QMainWindow):
         log_controls = QHBoxLayout()
         self.log_label = QLabel("0 帧 · 界面保留最近 1000 帧，导出最多 5000 帧")
         log_controls.addWidget(self.log_label, 1)
+        self.auto_scroll_checkbox = QCheckBox("自动滚动")
+        self.auto_scroll_checkbox.setObjectName("autoScrollCheckBox")
+        self.auto_scroll_checkbox.setChecked(True)
+        log_controls.addWidget(self.auto_scroll_checkbox)
         self.replay_stats_button = self._button("回放统计", self._choose_replay_stats, "replayStatsButton")
         log_controls.addWidget(self.replay_stats_button)
         self.inspect_button = self._button("抓包体检", self._choose_inspect, "inspectButton")
@@ -980,7 +984,7 @@ class MainWindow(QMainWindow):
             item = QTableWidgetItem(value)
             self.packet_table.setItem(row, column, item)
         self._filter_packet_row(row, record, self.packet_filter.text().strip().casefold())
-        if not self.packet_table.isRowHidden(row):
+        if self.auto_scroll_checkbox.isChecked() and not self.packet_table.isRowHidden(row):
             self.packet_table.scrollToBottom()
         self._update_log_label()
 
@@ -998,25 +1002,29 @@ class MainWindow(QMainWindow):
 
         def analyze():
             try:
-                from .replay_stats import analyze_replay_stats, format_replay_stats_markdown
+                from .replay_stats import (
+                    analyze_replay_stats, format_replay_stats_csv, format_replay_stats_markdown,
+                )
 
-                report = format_replay_stats_markdown(analyze_replay_stats(Path(path)))
+                stats = analyze_replay_stats(Path(path))
+                report = format_replay_stats_markdown(stats)
+                csv_text = format_replay_stats_csv(stats)
             except Exception as exc:
-                self.replay_stats_ready.emit("", str(exc))
+                self.replay_stats_ready.emit("", str(exc), "")
             else:
-                self.replay_stats_ready.emit(Path(path).name, report)
+                self.replay_stats_ready.emit(Path(path).name, report, csv_text)
 
         self.replay_stats_button.setEnabled(False)
         self.replay_stats_button.setText("统计中…")
         QThreadPool.globalInstance().start(analyze)
 
-    def _show_replay_stats(self, filename, report):
+    def _show_replay_stats(self, filename, report, csv_text):
         self.replay_stats_button.setEnabled(True)
         self.replay_stats_button.setText("回放统计")
         if not filename:
             self._show_notice(f"回放统计失败：{report}")
             return
-        self._show_report_dialog(f"回放统计 · {filename}", report)
+        self._show_report_dialog(f"回放统计 · {filename}", report, csv_text)
 
     def _choose_inspect(self):
         path, _ = QFileDialog.getOpenFileName(self, "抓包体检", "", "抓包文件 (*.jsonl *.bin)")
@@ -1118,7 +1126,7 @@ class MainWindow(QMainWindow):
             return
         self._show_report_dialog("协议速查", report)
 
-    def _show_report_dialog(self, title, report):
+    def _show_report_dialog(self, title, report, csv_text=None):
         dialog = QDialog(self)
         dialog.setAttribute(Qt.WA_DeleteOnClose)
         dialog.setWindowTitle(title)
@@ -1130,27 +1138,34 @@ class MainWindow(QMainWindow):
         viewer.setPlainText(report)
         layout.addWidget(viewer)
 
-        def save_report():
-            suggested_name = "".join("_" if ch in '\\/:*?"<>|' else ch for ch in title).strip() + ".md"
+        def save_report(label, content, suffix, file_filter):
+            suggested_name = "".join("_" if ch in '\\/:*?"<>|' else ch for ch in title).strip() + suffix
             filename, _ = QFileDialog.getSaveFileName(
-                dialog, "保存报告", suggested_name, "Markdown (*.md);;文本文件 (*.txt)"
+                dialog, f"保存{label}", suggested_name, file_filter
             )
             if not filename:
                 return
             path = Path(filename)
             try:
                 path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(report, encoding="utf-8")
+                with path.open("w", encoding="utf-8", newline="" if suffix == ".csv" else None) as output:
+                    output.write(content)
             except OSError as exc:
-                self._show_notice(f"保存报告失败：{exc}")
+                self._show_notice(f"保存{label}失败：{exc}")
                 return
-            self._show_notice(f"报告已保存至 {path}")
+            self._show_notice(f"{label}已保存至 {path}")
 
         buttons = QHBoxLayout()
         buttons.addStretch()
         save_button = QPushButton("保存报告 (.md)")
-        save_button.clicked.connect(save_report)
+        save_button.clicked.connect(
+            lambda: save_report("报告", report, ".md", "Markdown (*.md);;文本文件 (*.txt)")
+        )
         buttons.addWidget(save_button)
+        if csv_text is not None:
+            csv_button = QPushButton("保存统计 CSV")
+            csv_button.clicked.connect(lambda: save_report("统计 CSV", csv_text, ".csv", "CSV (*.csv)"))
+            buttons.addWidget(csv_button)
         close_button = QPushButton("关闭")
         close_button.clicked.connect(dialog.close)
         buttons.addWidget(close_button)
