@@ -1,5 +1,6 @@
 """Generate reproducible UART captures using the simulator's virtual clock."""
 
+from collections import Counter
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -8,6 +9,12 @@ from typing import Any
 from .engine import Simulator
 from .protocol import PROTOCOL_VERSION, PROTOCOL_YEAR
 from .scenario import Scenario
+
+
+class _GoldenReport(dict[str, Any]):
+    """Keep display-only counts outside the serialized manifest."""
+
+    command_counts: Counter[int]
 
 
 def generate_golden_capture(
@@ -32,7 +39,7 @@ def generate_golden_capture(
     bin_path = out_dir / f"{stem}.bin"
     jsonl_path = out_dir / f"{stem}.jsonl"
     bin_hash, jsonl_hash = sha256(), sha256()
-    frame_count = 0
+    command_counts: Counter[int] = Counter()
     with bin_path.open("wb") as binary, jsonl_path.open("wb") as jsonl:
         while True:
             # Consume each tick directly because the simulator's history is bounded.
@@ -52,7 +59,7 @@ def generate_golden_capture(
                 bin_hash.update(record.frame)
                 jsonl.write(line)
                 jsonl_hash.update(line)
-                frame_count += 1
+                command_counts[record.cmd_id] += 1
             if now_ms == duration_ms:
                 break
             now_ms = min(now_ms + step_ms, duration_ms)
@@ -64,7 +71,7 @@ def generate_golden_capture(
         "protocol_version": PROTOCOL_VERSION,
         "duration_ms": duration_ms,
         "step_ms": step_ms,
-        "frame_count": frame_count,
+        "frame_count": sum(command_counts.values()),
         "bin_bytes": bin_path.stat().st_size,
         "jsonl_bytes": jsonl_path.stat().st_size,
         "bin_sha256": bin_hash.hexdigest(),
@@ -73,9 +80,26 @@ def generate_golden_capture(
     (out_dir / f"{stem}.manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
     )
-    return manifest
+    report = _GoldenReport(manifest)
+    report.command_counts = command_counts
+    return report
 
 
 def format_golden_report(manifest: dict[str, Any]) -> str:
-    return (f"已生成 {manifest['scenario']} 的基准抓包，共 {manifest['frame_count']} 帧，"
-            f"BIN {manifest['bin_bytes']} 字节，JSONL {manifest['jsonl_bytes']} 字节")
+    lines = [
+        f"已生成 {manifest['scenario']} 的基准抓包，共 {manifest['frame_count']} 帧，"
+        f"BIN {manifest['bin_bytes']} 字节，JSONL {manifest['jsonl_bytes']} 字节"
+    ]
+    if isinstance(manifest, _GoldenReport):
+        commands = ", ".join(
+            f"0x{cmd_id:04X} × {count}"
+            for cmd_id, count in sorted(manifest.command_counts.items())
+        )
+        lines.append(f"Commands — {commands or 'none'}")
+    else:
+        lines.append("Commands — unavailable")
+    duration_ms = manifest["duration_ms"]
+    if duration_ms > 0:
+        avg_rate_bps = manifest["bin_bytes"] * 1000 / duration_ms
+        lines.append(f"avg_rate_bps — {avg_rate_bps:.2f} bytes/s")
+    return "\n".join(lines)
