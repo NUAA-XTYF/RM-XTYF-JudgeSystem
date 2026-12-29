@@ -216,6 +216,7 @@ class MainWindow(QMainWindow):
         reload_shortcut.setAutoRepeat(False)
         reload_shortcut.activated.connect(self.reload_scenario_button.click)
         QShortcut(QKeySequence("Ctrl+E"), self).activated.connect(self._choose_export)
+        QShortcut(QKeySequence("F1"), self).activated.connect(self._show_shortcuts)
         self._space_shortcut = QShortcut(QKeySequence("Space"), self)
         self._space_shortcut.setAutoRepeat(False)
         self._space_shortcut.activated.connect(self._toggle_scenario)
@@ -459,6 +460,7 @@ class MainWindow(QMainWindow):
         log_controls.addWidget(self.golden_capture_button)
         log_controls.addWidget(self._button("导出记录 / 字节流", self._choose_export, "exportButton"))
         log_controls.addWidget(self._button("清空", self._clear_log, "clearLogButton"))
+        log_controls.addWidget(self._button("快捷键", self._show_shortcuts, "shortcutsButton"))
         log_layout.addLayout(log_controls)
         outer.addWidget(log_box, 2)
         if self._message_items:
@@ -904,11 +906,25 @@ class MainWindow(QMainWindow):
                 lines.extend(["", "解码字段 · JSON", decoded])
         self._show_report_dialog(f"数据包详情 · {command} · #{sequence}", "\n".join(lines))
 
+    def _show_shortcuts(self):
+        self._show_report_dialog(
+            "快捷键说明",
+            "Ctrl+O　载入 JSON 场景文件\n"
+            "Ctrl+R　重新读取当前场景文件\n"
+            "Ctrl+E　导出 JSONL 记录或 BIN 字节流\n"
+            "Space　开始、暂停或继续播放场景\n"
+            "F1　打开快捷键说明\n"
+            "双击数据包行　查看该帧详情",
+        )
+
     def _update_log_label(self):
         shown_total = self.packet_table.rowCount()
         hidden = self.packet_table.verticalHeader().hiddenSectionCount()
-        count = f"{shown_total - hidden}/{shown_total}" if hidden else str(shown_total)
-        self.log_label.setText(f"{count} 帧显示 · 导出最多 5000 帧")
+        if hidden:
+            count = f"[已筛选 · 显示 {shown_total - hidden} / {shown_total} 帧]"
+        else:
+            count = f"{shown_total} 帧显示"
+        self.log_label.setText(f"{count} · 导出最多 5000 帧")
 
     def _append_packet(self, record):
         self._log_records.append(record)
