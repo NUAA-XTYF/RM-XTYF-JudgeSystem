@@ -999,6 +999,32 @@ class MainWindow(QMainWindow):
         viewer.setLineWrapMode(QPlainTextEdit.NoWrap)
         viewer.setPlainText(report)
         layout.addWidget(viewer)
+
+        def save_report():
+            suggested_name = "".join("_" if ch in '\\/:*?"<>|' else ch for ch in title).strip() + ".md"
+            filename, _ = QFileDialog.getSaveFileName(
+                dialog, "保存报告", suggested_name, "Markdown (*.md);;文本文件 (*.txt)"
+            )
+            if not filename:
+                return
+            path = Path(filename)
+            try:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(report, encoding="utf-8")
+            except OSError as exc:
+                self._show_notice(f"保存报告失败：{exc}")
+                return
+            self._show_notice(f"报告已保存至 {path}")
+
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        save_button = QPushButton("保存报告 (.md)")
+        save_button.clicked.connect(save_report)
+        buttons.addWidget(save_button)
+        close_button = QPushButton("关闭")
+        close_button.clicked.connect(dialog.close)
+        buttons.addWidget(close_button)
+        layout.addLayout(buttons)
         dialog.show()
 
     def _choose_export_csv(self):
