@@ -152,6 +152,15 @@ def format_lint_report(result: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def format_lint_csv(result: dict[str, Any]) -> str:
+    output = io.StringIO()
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(("severity", "code", "message"))
+    for item in result["findings"]:
+        writer.writerow((item["severity"], item["code"], item["message"]))
+    return output.getvalue()
+
+
 def format_diff_report(result: dict[str, Any]) -> str:
     lines = ["## UART capture diff (B − A)", f"- A — {result['path_a']}", f"- B — {result['path_b']}"]
     if result["identical"]:

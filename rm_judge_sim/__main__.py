@@ -219,9 +219,12 @@ def main(argv=None):
         md_out = arguments.md_out
         try:
             if arguments.lint_scenario is not None:
-                from .scenario_lint import format_lint_report, lint_scenario
+                from .scenario_lint import format_lint_csv, format_lint_report, lint_scenario
                 report = lint_scenario(arguments.lint_scenario)
                 formatter = format_lint_report
+                if arguments.csv_out is not None:
+                    arguments.csv_out.parent.mkdir(parents=True, exist_ok=True)
+                    arguments.csv_out.write_text(format_lint_csv(report), encoding="utf-8")
             elif arguments.diff_captures is not None:
                 from .scenario_lint import diff_captures, format_diff_csv, format_diff_report
                 report = diff_captures(*arguments.diff_captures)
