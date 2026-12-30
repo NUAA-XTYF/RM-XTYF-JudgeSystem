@@ -491,6 +491,9 @@ class MainWindow(QMainWindow):
         self.copy_filtered_button = self._button("复制筛选", self._copy_filtered_packets, "copyFilteredButton")
         self.copy_filtered_button.setToolTip("复制当前显示的完整 HEX 帧，每行一帧")
         log_controls.addWidget(self.copy_filtered_button)
+        self.copy_selected_button = self._button("复制选中帧", self._copy_selected_packets, "copySelectedButton")
+        self.copy_selected_button.setToolTip("复制当前选中的完整 HEX 帧，每行一帧")
+        log_controls.addWidget(self.copy_selected_button)
         self.capture_diff_button = self._button("对比抓包", self._choose_capture_diff, "captureDiffButton")
         log_controls.addWidget(self.capture_diff_button)
         self.golden_capture_button = self._button("生成金标", self._choose_golden_capture, "goldenCaptureButton")
@@ -930,6 +933,22 @@ class MainWindow(QMainWindow):
             return
         QApplication.clipboard().setText("\n".join(frames))
         self._show_notice(f"已复制 {len(frames)} 帧 HEX 到剪贴板")
+
+    def _copy_selected_packets(self):
+        table = self.packet_table
+        rows = sorted({index.row() for index in table.selectedIndexes()})
+        frames = []
+        for row in rows:
+            if table.isRowHidden(row):
+                continue
+            item = table.item(row, 4)
+            if item is not None:
+                frames.append(item.text())
+        if not frames:
+            self._show_notice("请先在数据包列表中选中至少一帧")
+            return
+        QApplication.clipboard().setText("\n".join(frames))
+        self._show_notice(f"已复制 {len(frames)} 帧选中 HEX 到剪贴板")
 
     def _export_filtered_csv(self):
         import csv
