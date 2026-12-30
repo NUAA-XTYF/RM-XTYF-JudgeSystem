@@ -1046,7 +1046,8 @@ class MainWindow(QMainWindow):
             "Space　开始、暂停或继续播放场景\n"
             "Esc　清空抓包筛选框中的内容（筛选框获得焦点时）\n"
             "F1　打开快捷键说明\n"
-            "双击数据包行　查看该帧详情",
+            "双击数据包行　查看该帧详情\n"
+            "右键数据包行　查看详情、复制此帧或选中帧 HEX",
         )
 
     def _update_log_label(self):
