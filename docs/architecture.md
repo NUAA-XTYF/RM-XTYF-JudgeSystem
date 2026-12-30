@@ -52,3 +52,8 @@ PacketRecord保存成功发送时刻（相对启动的单调秒）、命令、�
 - `gui.py` 在顶部新增「复制协议 (JSON)」按钮（`copyProtocolJsonButton`），复用 `_copy_protocol_json`。双击帧时，`_show_report_dialog(..., frame_hex=frame)` 显示帧详情，提供「复制详情」和「复制 HEX」按钮。HEX 为空时禁用「复制 HEX」。
 - `replay_stats.py` 的 `format_replay_stats_markdown` 新增关键字参数 `top_n`（默认 `3`，最小 `1`），用于指定列出多少条带宽占用最高的命令。摘要行统一使用粗体。`__main__.py` 新增 CLI 选项 `--top-n INT`，值小于 `1` 时返回错误码 `1`。
 - `__main__.py` 新增 `--json-out PATH`，支持 `--inspect`、`--lint-scenario`、`--diff-captures`、`--replay-stats`、`--generate-golden` 和 `--protocol-doc`。写入 JSON 文件时，可同时在终端显示 Markdown 并用 `--md-out` 保存 Markdown 文件。
+- `--diff-captures --csv-out PATH` 通过 `format_diff_csv` 导出抓包对比结果。
+- `--lint-scenario --csv-out PATH` 通过 `format_lint_csv` 导出场景检查结果。
+- `--inspect --csv-out PATH` 通过 `format_audit_csv` 导出抓包审计结果。
+- `gui.py` 新增「复制选中帧」按钮，快捷键对话框同步更新。
+- `packet_table` 新增右键菜单，使用 `QPersistentModelIndex` 跟踪右键点击的帧。
