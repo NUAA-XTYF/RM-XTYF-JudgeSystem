@@ -138,6 +138,7 @@ def main(argv=None):
     parser.add_argument("--diff-captures", type=Path, nargs=2, metavar=("PATH_A", "PATH_B"),
                         help="对比两个抓包文件的审计结果")
     parser.add_argument("--replay-stats", type=Path, metavar="PATH", help="统计抓包的命令频率、抖动和带宽")
+    parser.add_argument("--top-n", type=int, default=3, metavar="INT", help="回放统计中显示的高带宽命令条数（默认 3）")
     parser.add_argument("--export-csv", type=Path, metavar="CAPTURE_PATH",
                         help="逐帧导出 .bin 或 .jsonl 抓包（默认输出同名 .csv 文件）")
     parser.add_argument("--generate-golden", type=Path, metavar="SCENARIO_PATH", help="从场景生成基准抓包")
@@ -213,11 +214,13 @@ def main(argv=None):
                 report = diff_captures(*arguments.diff_captures)
                 formatter = format_diff_report
             elif arguments.replay_stats is not None:
+                if arguments.top_n < 1:
+                    raise ValueError("--top-n 必须大于等于 1")
                 from .replay_stats import (
                     analyze_replay_stats, format_replay_stats_csv, format_replay_stats_markdown,
                 )
                 report = analyze_replay_stats(arguments.replay_stats, baud_rate=arguments.baud_rate)
-                formatter = format_replay_stats_markdown
+                formatter = lambda s: format_replay_stats_markdown(s, top_n=arguments.top_n)
                 if arguments.csv_out is not None:
                     arguments.csv_out.parent.mkdir(parents=True, exist_ok=True)
                     arguments.csv_out.write_text(format_replay_stats_csv(report), encoding="utf-8")

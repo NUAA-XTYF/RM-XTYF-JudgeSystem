@@ -101,7 +101,7 @@ def format_replay_stats_csv(stats: dict[str, Any]) -> str:
     return output.getvalue()
 
 
-def format_replay_stats_markdown(stats: dict[str, Any]) -> str:
+def format_replay_stats_markdown(stats: dict[str, Any], *, top_n: int = 3) -> str:
     """Render the capture summary and per-command timing table."""
     def display(value, unit=""):
         return "—" if value is None else f"{value:.3f}{unit}"
@@ -114,16 +114,17 @@ def format_replay_stats_markdown(stats: dict[str, Any]) -> str:
 
     ranked = sorted(stats["per_cmd"].items(), key=lambda item: item[1]["byte_share_pct"], reverse=True)
     top = []
-    for cmd, row in ranked[:3]:
+    for cmd, row in ranked[:max(1, int(top_n))]:
         hz = "" if row["avg_hz"] is None else f", {row['avg_hz']:.1f} Hz"
         top.append(f"{cmd} ({row['byte_share_pct']:.1f}%{hz})")
 
     lines = [
         f"## UART replay statistics · {stats['baud_rate']} bps 8N1",
-        f"- Valid frames {stats['total_valid_frames']}, wire bytes {stats['total_wire_bytes']}",
-        f"- Duration {display(stats['duration_s'], ' s')}, "
-        f"average bandwidth {display(stats['avg_bandwidth_bps'], ' bps')}, "
-        f"utilization {utilization}",
+        f"- **Total frames**: {stats['total_valid_frames']}",
+        f"- **Wire bytes**: {stats['total_wire_bytes']}",
+        f"- **Duration**: {display(stats['duration_s'], ' s')}",
+        f"- **Average bandwidth**: {display(stats['avg_bandwidth_bps'], ' bps')}",
+        f"- **Utilization level**: {utilization}",
         f"- **Top bandwidth commands**: {', '.join(top) or '—'}",
         "",
         "| Command | Count | Wire bytes | Byte share | Avg Hz | Min Δt (ms) | "
