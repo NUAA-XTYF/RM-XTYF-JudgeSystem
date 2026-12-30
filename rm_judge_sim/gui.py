@@ -973,7 +973,9 @@ class MainWindow(QMainWindow):
             if fields is not None and record.frame.hex(" ").upper() == frame:
                 decoded = json.dumps(fields, ensure_ascii=False, indent=2, default=str)
                 lines.extend(["", "解码字段 · JSON", decoded])
-        self._show_report_dialog(f"数据包详情 · {command} · #{sequence}", "\n".join(lines))
+        self._show_report_dialog(
+            f"数据包详情 · {command} · #{sequence}", "\n".join(lines), frame_hex=frame
+        )
 
     def _focus_packet_filter(self):
         self.packet_filter.setFocus()
@@ -1194,7 +1196,7 @@ class MainWindow(QMainWindow):
         QApplication.clipboard().setText(report)
         self.statusBar().showMessage("已复制协议 JSON", 2000)
 
-    def _show_report_dialog(self, title, report, csv_text=None):
+    def _show_report_dialog(self, title, report, csv_text=None, *, frame_hex=None):
         dialog = QDialog(self)
         dialog.setAttribute(Qt.WA_DeleteOnClose)
         dialog.setWindowTitle(title)
@@ -1208,7 +1210,10 @@ class MainWindow(QMainWindow):
 
         def copy_report():
             QApplication.clipboard().setText(report)
-            self.statusBar().showMessage("已复制报告", 2000)
+            if frame_hex is not None:
+                self.statusBar().showMessage("已复制帧详情", 2000)
+            else:
+                self.statusBar().showMessage("已复制报告", 2000)
 
         def save_report(label, content, suffix, file_filter):
             suggested_name = "".join("_" if ch in '\\/:*?"<>|' else ch for ch in title).strip() + suffix
@@ -1229,9 +1234,18 @@ class MainWindow(QMainWindow):
 
         buttons = QHBoxLayout()
         buttons.addStretch()
-        copy_button = QPushButton("复制报告")
+        copy_button = QPushButton("复制详情" if frame_hex is not None else "复制报告")
         copy_button.clicked.connect(copy_report)
         buttons.addWidget(copy_button)
+        if frame_hex is not None:
+            def copy_hex():
+                QApplication.clipboard().setText(frame_hex)
+                self.statusBar().showMessage("已复制帧 HEX", 2000)
+
+            hex_button = QPushButton("复制 HEX")
+            hex_button.setEnabled(bool(frame_hex.strip()))
+            hex_button.clicked.connect(copy_hex)
+            buttons.addWidget(hex_button)
         save_button = QPushButton("保存报告 (.md)")
         save_button.clicked.connect(
             lambda: save_report("报告", report, ".md", "Markdown (*.md);;文本文件 (*.txt)")
