@@ -151,11 +151,18 @@ def main(argv=None):
     parser.add_argument("--csv-out", type=Path, metavar="PATH", help="指定回放统计或逐帧导出的 CSV 路径")
     parser.add_argument("--md-out", type=Path, metavar="PATH",
                         help="保存协议文档或抓包审计、场景检查、抓包对比、回放统计、基准抓包生成的 Markdown 报告")
+    parser.add_argument("--json-out", type=Path, metavar="PATH",
+                        help="将结构化 JSON 报告写入指定路径（可保留终端 Markdown 输出）")
     parser.add_argument("--json", action="store_true", help="输出 JSON 而非 Markdown 摘要")
     parser.add_argument("--report", help="保存结果文件（协议文档默认 Markdown，其他结果为 JSON）")
     arguments = parser.parse_args(sys.argv[1:] if argv is None else argv)
 
     def output_report(report, formatter, md_out=None):
+        if arguments.json_out is not None:
+            arguments.json_out.parent.mkdir(parents=True, exist_ok=True)
+            arguments.json_out.write_text(
+                json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+            )
         if formatter is not None and (not arguments.json or md_out is not None):
             text = formatter(report)
             if md_out is not None:
@@ -176,6 +183,12 @@ def main(argv=None):
                 output_report(build_protocol_schema(), render_protocol_markdown, arguments.md_out)
             else:
                 markdown = render_protocol_markdown()
+                if arguments.json_out is not None:
+                    arguments.json_out.parent.mkdir(parents=True, exist_ok=True)
+                    arguments.json_out.write_text(
+                        json.dumps(build_protocol_schema(), ensure_ascii=False, indent=2) + "\n",
+                        encoding="utf-8",
+                    )
                 if arguments.md_out is not None:
                     _write_output(markdown, arguments.md_out, print_output=False)
                 _write_output(markdown, arguments.report)

@@ -81,10 +81,12 @@ R/B前哨是开局位置，不随阵营切换。当前HP仅与己方1/3/4/7对�
 | `--lint-scenario PATH [--strict]` | 检查场景 JSON。默认仅有警告时退出码为 `0`，加 `--strict` 后有警告也会在输出报告后以 `1` 退出 |
 | `--diff-captures PATH_A PATH_B` | 用 Markdown 表格列出非零指标差值（B − A），汇总错误数变化。两份抓包均有时长时显示时长差（秒） |
 | `--replay-stats PATH` | 统计命令频率、抖动和带宽 |
+| `--top-n <N>` | 限制回放统计 Markdown 排行榜显示的条目数（N ≥ 1） |
 | `--export-csv CAPTURE_PATH` | 逐帧导出抓包，默认在原文件旁生成同名 `.csv` |
 | `--generate-golden SCENARIO_PATH` | 从场景生成基准抓包，默认输出到 `golden` 目录。文本报告按命令 ID 汇总帧数，时长大于 0 时显示 BIN 平均字节率（bytes/s） |
 | `--protocol-doc`（别名 `--dump-protocol-md`） | 导出 Markdown 协议文档，加 `--json` 可导出 JSON 协议结构 |
 | `--md-out PATH` | 保存 Markdown 协议文档或抓包审计、场景检查、抓包对比、回放统计、基准抓包生成的 Markdown 报告 |
+| `--json-out <path>` | 保存结构化 JSON 报告，终端默认仍输出 Markdown，可与 `--md-out` 同用 |
 | `--csv-out PATH` | 指定回放统计或逐帧导出的 CSV 路径 |
 | `--json` | 在终端以 JSON 格式输出摘要 |
 | `--report REPORT` | 保存结果文件，协议文档默认为 Markdown，其他结果为 JSON |
