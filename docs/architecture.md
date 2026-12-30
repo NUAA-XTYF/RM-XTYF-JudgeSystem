@@ -46,3 +46,9 @@ PacketRecord保存成功发送时刻（相对启动的单调秒）、命令、�
 - `gui.py` 中的「复制协议 (MD)」按钮和 `Ctrl+Shift+D` 均调用 `_copy_protocol_doc`，将 Markdown 格式的协议文档复制到剪贴板。
 - `Ctrl+Shift+J` 执行「复制协议 JSON」，将 JSON 格式的协议文档复制到剪贴板。
 - 报告对话框提供「复制报告」按钮。有统计 CSV 时，还会在「保存统计 CSV」旁显示「复制统计 CSV」按钮。
+
+## Window #6 迭代摘要
+
+- `gui.py` 在顶部新增「复制协议 (JSON)」按钮（`copyProtocolJsonButton`），复用 `_copy_protocol_json`。双击帧时，`_show_report_dialog(..., frame_hex=frame)` 显示帧详情，提供「复制详情」和「复制 HEX」按钮。HEX 为空时禁用「复制 HEX」。
+- `replay_stats.py` 的 `format_replay_stats_markdown` 新增关键字参数 `top_n`（默认 `3`，最小 `1`），用于指定列出多少条带宽占用最高的命令。摘要行统一使用粗体。`__main__.py` 新增 CLI 选项 `--top-n INT`，值小于 `1` 时返回错误码 `1`。
+- `__main__.py` 新增 `--json-out PATH`，支持 `--inspect`、`--lint-scenario`、`--diff-captures`、`--replay-stats`、`--generate-golden` 和 `--protocol-doc`。写入 JSON 文件时，可同时在终端显示 Markdown 并用 `--md-out` 保存 Markdown 文件。
