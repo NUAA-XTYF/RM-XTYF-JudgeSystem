@@ -11,12 +11,12 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, Qt, QThread, QThreadPool, QUrl, Signal
+from PySide6.QtCore import QPersistentModelIndex, QSignalBlocker, Qt, QThread, QThreadPool, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFormLayout,
     QFrame, QGroupBox, QHBoxLayout, QHeaderView, QLabel,
-    QLineEdit, QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
+    QLineEdit, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QPushButton, QScrollArea,
     QSpinBox, QSplitter, QTableWidget, QTableWidgetItem, QTextEdit, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget,
 )
@@ -465,6 +465,8 @@ class MainWindow(QMainWindow):
         self.packet_table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.packet_table.setSelectionBehavior(QTableWidget.SelectRows)
         self.packet_table.cellDoubleClicked.connect(self._show_packet_detail)
+        self.packet_table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.packet_table.customContextMenuRequested.connect(self._show_packet_context_menu)
         self.packet_table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Stretch)
         for column, width in enumerate((100, 95, 60, 55)):
             self.packet_table.setColumnWidth(column, width)
@@ -971,6 +973,34 @@ class MainWindow(QMainWindow):
             self._show_notice(f"筛选 CSV 导出失败：{exc}")
             return
         self._show_notice(f"筛选 CSV 已导出，共 {len(rows)} 行")
+
+    def _show_packet_context_menu(self, pos):
+        row = self.packet_table.rowAt(pos.y())
+        if row < 0 or self.packet_table.isRowHidden(row):
+            return
+
+        # Incoming frames can shift rows while the menu is open.
+        clicked = QPersistentModelIndex(self.packet_table.model().index(row, 4))
+        menu = QMenu(self.packet_table)
+        detail = menu.addAction("查看详情")
+        copy_frame = menu.addAction("复制此帧 HEX")
+        copy_selected = menu.addAction("复制选中帧 HEX")
+        action = menu.exec(self.packet_table.viewport().mapToGlobal(pos))
+        menu.deleteLater()
+
+        if action is copy_selected:
+            self._copy_selected_packets()
+            return
+        if action is None or not clicked.isValid():
+            return
+        row = clicked.row()
+        if action is detail:
+            self._show_packet_detail(row, 0)
+        elif action is copy_frame:
+            item = self.packet_table.item(row, 4)
+            if item is not None:
+                QApplication.clipboard().setText(item.text())
+                self._show_notice("已复制 1 帧 HEX 到剪贴板")
 
     def _show_packet_detail(self, row, _column):
         row_count = self.packet_table.rowCount()
