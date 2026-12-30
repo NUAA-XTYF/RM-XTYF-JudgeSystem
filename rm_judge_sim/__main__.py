@@ -200,9 +200,12 @@ def main(argv=None):
             return 1
         return 0
     if arguments.inspect is not None:
-        from .inspector import audit_capture, format_report
+        from .inspector import audit_capture, format_audit_csv, format_report
         try:
             report = audit_capture(Path(arguments.inspect))
+            if arguments.csv_out is not None:
+                arguments.csv_out.parent.mkdir(parents=True, exist_ok=True)
+                arguments.csv_out.write_text(format_audit_csv(report), encoding="utf-8")
             output_report(report, format_report, arguments.md_out)
         except (OSError, ValueError) as exc:
             if arguments.json or arguments.report:

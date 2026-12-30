@@ -2,7 +2,9 @@
 
 import argparse
 from collections import Counter
+import csv
 from datetime import datetime
+from io import StringIO
 import json
 import math
 from pathlib import Path
@@ -181,6 +183,31 @@ def audit_capture(path: Path) -> dict[str, Any]:
     else:
         raise ValueError("Expected a .bin or .jsonl capture")
     return audit.report
+
+
+def format_audit_csv(report: dict[str, Any]) -> str:
+    """Summarize the audit as CSV, counting each frame with an unknown command."""
+    output = StringIO()
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(("section", "name", "value"))
+    for name in (
+        "total_frames", "valid_frames", "crc8_errors", "crc16_errors",
+        "truncated_frames", "malformed_records", "length_mismatches",
+        "unknown_cmd_ids", "seq_gaps", "seq_duplicates", "non_monotonic_hits",
+    ):
+        value = report[name]
+        if name == "length_mismatches":
+            value = len(value)
+        elif name == "unknown_cmd_ids":
+            value = sum(value.values())
+        writer.writerow(("metric", name, value))
+
+    duration = report["time_span"]["duration_s"]
+    if duration is not None:
+        writer.writerow(("time_span", "duration_s", duration))
+    for cmd, count in sorted(report["per_cmd_counts"].items()):
+        writer.writerow(("cmd_count", cmd, count))
+    return output.getvalue()
 
 
 def format_report(report: dict[str, Any]) -> str:
