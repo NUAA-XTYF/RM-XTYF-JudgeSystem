@@ -148,7 +148,7 @@ def main(argv=None):
                         help="基准抓包输出目录（默认 golden）")
     parser.add_argument("--duration-ms", type=int, metavar="INT", help="基准抓包时长（毫秒）")
     parser.add_argument("--baud-rate", type=int, default=115200, metavar="INT", help="带宽统计波特率（默认 115200）")
-    parser.add_argument("--csv-out", type=Path, metavar="PATH", help="指定回放统计或逐帧导出的 CSV 路径")
+    parser.add_argument("--csv-out", type=Path, metavar="PATH", help="指定 CSV 输出路径（适用于 --inspect、--lint-scenario、--diff-captures、--replay-stats 和 --export-csv）")
     parser.add_argument("--md-out", type=Path, metavar="PATH",
                         help="保存协议文档或抓包审计、场景检查、抓包对比、回放统计、基准抓包生成的 Markdown 报告")
     parser.add_argument("--json-out", type=Path, metavar="PATH",

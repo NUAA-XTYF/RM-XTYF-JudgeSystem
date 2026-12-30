@@ -87,7 +87,7 @@ R/B前哨是开局位置，不随阵营切换。当前HP仅与己方1/3/4/7对�
 | `--protocol-doc`（别名 `--dump-protocol-md`） | 导出 Markdown 协议文档，加 `--json` 可导出 JSON 协议结构 |
 | `--md-out PATH` | 保存 Markdown 协议文档或抓包审计、场景检查、抓包对比、回放统计、基准抓包生成的 Markdown 报告 |
 | `--json-out <path>` | 保存结构化 JSON 报告，终端默认仍输出 Markdown，可与 `--md-out` 同用 |
-| `--csv-out PATH` | 指定回放统计或逐帧导出的 CSV 路径 |
+| `--csv-out PATH` | 指定 CSV 输出路径（适用于 `--inspect`、`--lint-scenario`、`--diff-captures`、`--replay-stats` 和 `--export-csv`） |
 | `--json` | 在终端以 JSON 格式输出摘要 |
 | `--report REPORT` | 保存结果文件，协议文档默认为 Markdown，其他结果为 JSON |
 
