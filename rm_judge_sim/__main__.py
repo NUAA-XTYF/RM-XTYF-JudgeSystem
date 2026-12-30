@@ -223,9 +223,12 @@ def main(argv=None):
                 report = lint_scenario(arguments.lint_scenario)
                 formatter = format_lint_report
             elif arguments.diff_captures is not None:
-                from .scenario_lint import diff_captures, format_diff_report
+                from .scenario_lint import diff_captures, format_diff_csv, format_diff_report
                 report = diff_captures(*arguments.diff_captures)
                 formatter = format_diff_report
+                if arguments.csv_out is not None:
+                    arguments.csv_out.parent.mkdir(parents=True, exist_ok=True)
+                    arguments.csv_out.write_text(format_diff_csv(report), encoding="utf-8")
             elif arguments.replay_stats is not None:
                 if arguments.top_n < 1:
                     raise ValueError("--top-n 必须大于等于 1")

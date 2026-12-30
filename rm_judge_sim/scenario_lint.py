@@ -1,5 +1,7 @@
 """Check scenario JSON and compare UART capture audits without starting the GUI."""
 
+import csv
+import io
 import json
 from pathlib import Path
 import struct
@@ -169,3 +171,17 @@ def format_diff_report(result: dict[str, Any]) -> str:
     if duration_delta is not None:
         lines.append(f"- Duration delta {duration_delta:+.3f} s")
     return "\n".join(lines)
+
+
+def format_diff_csv(result: dict[str, Any]) -> str:
+    output = io.StringIO()
+    writer = csv.writer(output, lineterminator="\n")
+    writer.writerow(("section", "name", "delta"))
+    for key, delta in result["metric_deltas"].items():
+        writer.writerow(("metric", key, delta))
+    if result["duration_delta_s"] is not None:
+        writer.writerow(("duration", "duration_delta_s", f"{result['duration_delta_s']:.6f}"))
+    for group in ("added", "removed", "changed"):
+        for cmd, delta in result["per_cmd_deltas"][group].items():
+            writer.writerow((f"cmd_{group}", cmd, delta))
+    return output.getvalue()
